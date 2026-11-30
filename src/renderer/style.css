@@ -1369,3 +1369,114 @@ button:not(.nav-btn):active { transform: translateY(0) scale(.965); }
 
 /* v8.1 : pastille d'alerte plus petite et fixe */
 .news-dot:not([hidden]) { animation: none; width: 7px; height: 7px; top: 11px; right: 12px; opacity: .9; }
+
+
+/* ============================================================
+   RESKIN v9 — look "pro" (style Linear/Stripe sombre, anti-IA) :
+   plat, hairlines, un seul vert sobre, AUCUN glow / gradient / aurora.
+   ============================================================ */
+:root {
+  --bg: #0b0e0c;
+  --panel: rgba(255, 255, 255, .028);
+  --panel-2: rgba(255, 255, 255, .045);
+  --panel-3: rgba(255, 255, 255, .065);
+  --border: rgba(255, 255, 255, .08);
+  --border-strong: rgba(255, 255, 255, .15);
+  --text: #eceff1;
+  --muted: #8b9490;
+  --accent: #34d399;
+  --accent-bright: #34d399;
+  --accent-ink: #06251a;
+  --amber: #d9a13b;
+  --danger: #e5484d;
+  --ok: #34d399;
+}
+body {
+  background-color: var(--bg);
+  background-image: radial-gradient(1000px 500px at 50% -220px, rgba(52, 211, 153, .05), transparent 60%);
+  background-size: auto;
+}
+::selection { background: rgba(52, 211, 153, .25); color: #f0fdf7; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .12); border: 3px solid transparent; background-clip: padding-box; border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, .2); background-clip: padding-box; }
+
+/* panneaux plats : translucidité légère, hairline, ombre neutre uniquement */
+#nav, .card, .modal-box, .lic-card, .auto-palette, .stat-big, .profile-cell,
+.server-item, .plug-row, .auto-item, .pal-block, .auto-block, .players li,
+.ssh-box, .help-box {
+  background: var(--panel);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .30);
+}
+#nav { background: rgba(255, 255, 255, .018); width: 244px; padding: 20px 12px 12px; border-right: 1px solid var(--border); border-radius: 0; }
+.card { border-radius: 12px; padding: 20px; margin-bottom: 18px; }
+.card-title { color: var(--muted); font-family: var(--mono); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; }
+.card-title::before { content: none; }
+
+/* sidebar sobre */
+.brand-logo { width: 36px; height: 36px; border-radius: 8px; background: transparent; border: 1px solid var(--border-strong); color: var(--accent); box-shadow: none; font-size: 13px; }
+.brand-txt h1 { color: var(--text); font-family: var(--mono); font-size: 14px; font-weight: 700; letter-spacing: .1em; }
+.brand-sub { color: var(--muted); font-family: var(--mono); font-size: 9px; text-transform: uppercase; letter-spacing: .08em; }
+.nav-btn { border-radius: 7px; border-left: none; color: var(--muted); font-family: var(--sans); font-size: 13px; font-weight: 500; text-transform: none; letter-spacing: 0; padding: 9px 12px; }
+.nav-btn::before { display: none; }
+.nav-btn:hover { background: rgba(255, 255, 255, .05); color: var(--text); }
+.nav-btn.active { background: rgba(52, 211, 153, .10); color: var(--accent); box-shadow: none; text-shadow: none; }
+.nav-foot { border-top-color: var(--border); }
+.news-dot:not([hidden]) { width: 6px; height: 6px; top: 12px; right: 12px; }
+
+/* titres plats */
+h1 { color: var(--text); font-family: var(--sans); font-weight: 600; font-size: 20px; letter-spacing: -.01em; }
+h2 { border-left: none; padding-left: 0; color: var(--text); text-shadow: none; font-family: var(--sans); font-weight: 600; font-size: 15px; margin: 22px 0 12px; }
+.muted, .hint { color: var(--muted); }
+code { background: rgba(255, 255, 255, .06); border: 1px solid var(--border); color: var(--text); border-radius: 5px; }
+
+/* boutons plats : aucun mouvement, aucun glow */
+button:not(.nav-btn):hover { transform: none; }
+button:not(.nav-btn):active { transform: none; }
+.nav-btn:active { transform: none; }
+button { border-radius: 8px; background: transparent; border: 1px solid var(--border-strong); color: var(--text); box-shadow: none; backdrop-filter: none; padding: 9px 15px; font-size: 13px; }
+button:hover { background: rgba(255, 255, 255, .06); border-color: var(--border-strong); color: #fff; box-shadow: none; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; box-shadow: none; }
+button.primary:hover { background: #2bbd87; border-color: #2bbd87; color: var(--accent-ink); box-shadow: none; }
+button.danger { border-color: rgba(229, 72, 77, .5); color: var(--danger); background: transparent; }
+button.danger:hover { background: rgba(229, 72, 77, .10); color: #f87171; box-shadow: none; }
+button.ghost { border-color: transparent; color: var(--muted); box-shadow: none; }
+input, select { border-radius: 8px; background: rgba(255, 255, 255, .04); border: 1px solid var(--border-strong); color: var(--text); box-shadow: none; backdrop-filter: none; padding: 9px 12px; }
+input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(52, 211, 153, .15); }
+label { color: var(--muted); font-family: var(--mono); font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.info { border: 1px solid var(--border-strong); background: transparent; color: var(--muted); border-radius: 50%; }
+.info:hover { color: var(--accent); border-color: var(--accent); }
+
+/* chiffres sobres, badges hairline */
+.kpi-num, .pv-big { color: var(--text); text-shadow: none; font-weight: 650; font-variant-numeric: tabular-nums; font-size: 30px; }
+.badge { border-radius: 999px; border: 1px solid var(--border-strong); background: transparent; font-family: var(--mono); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; }
+.badge.online { color: var(--ok); border-color: rgba(52, 211, 153, .4); }
+.badge.offline, .badge.error { color: var(--danger); border-color: rgba(229, 72, 77, .4); }
+.badge.info { color: var(--accent); border-color: rgba(52, 211, 153, .4); }
+.badge .dot { border-radius: 50%; box-shadow: none; }
+.players li { border-radius: 8px; }
+.players img, .avatar-fallback { border-radius: 6px; }
+.avatar-fallback { background: var(--panel-3); color: var(--text); box-shadow: none; border: 1px solid var(--border); }
+.chart, .spark { background: #0d100e; border: 1px solid var(--border); border-radius: 10px; }
+#console-out { background: #090c0a; border: 1px solid var(--border); border-radius: 10px; color: #c4d2ca; }
+#console-out .cmd { color: var(--accent); text-shadow: none; }
+#console-out .err { color: #f87171; }
+#console-out .ts { color: #5f6f68; }
+.range-btn, .metric-btn, .set-btn, .chart-btn { border-radius: 7px; background: transparent; border: 1px solid var(--border); color: var(--muted); font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; }
+.range-btn.active, .metric-btn.active, .set-btn.active { background: rgba(52, 211, 153, .12); color: var(--accent); border-color: rgba(52, 211, 153, .35); box-shadow: none; }
+.res-bar { background: rgba(255, 255, 255, .06); border-color: var(--border); }
+.res-fill { box-shadow: none; background: var(--accent); }
+
+/* listes, éditeur, modales, accueil, licence — plats */
+.server-item, .plug-row, .auto-item, .pal-block, .auto-block { border-radius: 9px; box-shadow: none; }
+.server-item.active { background: rgba(52, 211, 153, .08); border-color: rgba(52, 211, 153, .35); }
+.server-item:hover, .plug-row:hover, .auto-item:hover { border-left-color: var(--accent); background: var(--panel-2); }
+.auto-canvas { background: #0a0d0b; border: 1px dashed var(--border-strong); border-radius: 12px; }
+.modal { background: rgba(4, 7, 6, .62); backdrop-filter: blur(8px); }
+.modal-box { border-radius: 12px; box-shadow: 0 16px 48px rgba(0, 0, 0, .5); }
+.welcome-logo { border-radius: 14px; background: transparent; border: 1px solid var(--border-strong); color: var(--accent); box-shadow: none; width: 84px; height: 84px; font-size: 32px; }
+.welcome-title { color: var(--text); text-shadow: none; font-family: var(--mono); font-weight: 700; font-size: 32px; letter-spacing: .16em; }
+.lic-card { border-radius: 12px; box-shadow: 0 16px 48px rgba(0, 0, 0, .5); }
+#license-key { border-radius: 8px; }
+#license-overlay { background-image: none; }
