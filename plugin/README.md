@@ -13,6 +13,10 @@ chmod +x build.sh
 # -> produit mc-panel-connector.jar
 ```
 
+`build.sh` n'a **besoin ni de curl ni de wget** sur le VPS : il compile directement
+avec le jar du serveur déjà présent (`~/minecraft/paper-*.jar`). Sinon il essaie
+`paper-api.jar` local, puis télécharge paper-api avec curl **ou** wget.
+
 ## Installer sur un serveur Minecraft
 
 1. Copier `mc-panel-connector.jar` dans le dossier `plugins/` du serveur
