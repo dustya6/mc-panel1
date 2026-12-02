@@ -1,0 +1,55 @@
+# MC-Panel-Connector (plugin Paper)
+
+Plugin à installer sur le serveur Minecraft du client. Il ouvre une **API HTTP locale**
+(protégée par une clé API) et permet l'**appairage par `/code`** — aucun mot de passe.
+
+## Compiler (sur le VPS zitsync, ou tout PC avec un JDK 21+)
+
+```bash
+cd ~/mc-panel1/plugin
+chmod +x build.sh
+./build.sh
+# si javac manque : sudo apt install -y openjdk-21-jdk-headless
+# -> produit mc-panel-connector.jar
+```
+
+## Installer sur un serveur Minecraft
+
+1. Copier `mc-panel-connector.jar` dans le dossier `plugins/` du serveur
+2. Redémarrer le serveur
+3. Ouvrir le port dans le pare-feu du VPS : `sudo ufw allow 25576/tcp`
+4. Dans le jeu (ou la console du serveur), un op fait : **`/code`**
+   → un code à 6 caractères apparaît (valable 5 min, 1 usage)
+5. Dans l'appli MC Panel → « + Ajouter un serveur » → entrer ce code → appairé
+
+`/newcode` régénère la **clé API** (déconnecte les applis liées) puis donne un nouveau code.
+
+## Configuration (`plugins/McPanelConnector/config.yml`, auto-créée)
+
+```yaml
+port: 25576            # port de l'API HTTP
+bind: 0.0.0.0          # adresse d'écoute
+public-host: ""        # IP publique du serveur (si vide = détection auto)
+pair-server: "http://62.220.136.19:8787"  # serveur d'appariement (licences)
+api-key: "..."         # générée automatiquement au 1er démarrage — ne pas partager
+```
+
+## API (toutes les routes exigent `Authorization: Bearer <api-key>`)
+
+- `GET /api/ping` — test de connexion
+- `GET /api/status` — joueurs, TPS, CPU/RAM/disque, uptime, liste joueurs
+- `GET /api/logs?n=200` / `GET /api/events?n=100` — logs et événements récents
+- `POST /api/command {"cmd":"say hi"}` — exécute une commande console
+- `GET /api/players`, `GET /api/bans`
+- `POST /api/player {"name":"Steve","action":"kick|ban|unban|op|deop|gamemode|tell|whitelist_add|whitelist_remove","arg":"..."}`
+- `GET /api/stats` — uptime, record, monde (taille+régions), morts+top tueur, temps de jeu, commandes
+- `GET /api/plugins`, `POST /api/plugins/install {"url":"https://...","fileName":"x.jar"}`, `POST /api/plugins/delete {"fileName":"x.jar"}`
+- `POST /api/control {"action":"save|stop|restart"}`
+- Automatisations : `GET /api/auto/list`, `POST /api/auto/save {"id":"auto1","name":"...","enabled":true,"tasks":[{"type":"command","cmd":"say hello","everySec":600},{"type":"backup","everySec":86400},{"type":"restart","daily":"04:00"}]}`, `POST /api/auto/delete {"id":...}`, `POST /api/auto/run {"id":...}` (test immédiat), `GET /api/auto/log?id=...&n=200`
+
+## Sécurité
+
+- Clé API en header `Bearer` sur toutes les routes (401 sinon)
+- `pairs.json` et `keys.json` côté serveur d'appariement sont dans `.gitignore`
+- Le code `/code` expire en 5 min et n'est utilisable qu'une fois
+- Les données restent entre le serveur du client et son PC (rien ne transite par nous)
