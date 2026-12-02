@@ -31,6 +31,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEYS_FILE = os.path.join(HERE, 'keys.json')
+PAIRS_FILE = os.path.join(HERE, 'pairs.json')  # codes /code -> infos serveur (à ne JAMAIS pousser)
+PAIR_TTL = 300  # 5 minutes
 KEY_RE = re.compile(r'^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$')
 ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'  # sans 0/O/1/I (évite les confusions)
 DEFAULT_MAX = 2
@@ -55,6 +57,30 @@ def save_keys(keys):
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(keys, f, indent=1, ensure_ascii=False)
     os.replace(tmp, KEYS_FILE)
+
+
+def load_pairs():
+    try:
+        with open(PAIRS_FILE, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def save_pairs(pairs):
+    tmp = PAIRS_FILE + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(pairs, f, indent=1, ensure_ascii=False)
+    os.replace(tmp, PAIRS_FILE)
+
+
+def pair_cleanup(pairs):
+    now = __import__('time').time()
+    return {c: p for c, p in pairs.items() if now - p.get('created', 0) < PAIR_TTL}
+
+
+def gen_code():
+    return ''.join(secrets.choice('ABCDEFGHJKLMNPQRSTUVWXYZ23456789') for _ in range(6))
 
 
 def gen_key():
@@ -93,6 +119,20 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
+        if self.path.split('?')[0] == '/pair':
+            from urllib.parse import urlparse, parse_qs
+            code = (parse_qs(urlparse(self.path).query).get('code') or [''])[0].upper().strip()
+            with _lock:
+                pairs = pair_cleanup(load_pairs())
+                rec = pairs.get(code)
+                if rec and not rec.get('used'):
+                    rec['used'] = True
+                    pairs[code] = rec
+                    save_pairs(pairs)
+                    out = {'ok': True, 'host': rec['host'], 'port': rec['port'], 'apiKey': rec['apiKey'], 'name': rec.get('name', '')}
+                    return self._send(200, out)
+                save_pairs(pairs)
+            return self._send(404, {'ok': False, 'error': 'Code inconnu, expiré ou déjà utilisé.'})
         if self.path.split('?')[0] == '/health':
             self._send(200, {'ok': True})
         else:
@@ -101,6 +141,21 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         route = self.path.split('?')[0]
         data = self._body()
+        if route == '/pair/register':
+            raw = str(data.get('code') or '').strip().upper()
+            code = raw if re.match(r'^[A-Z2-9]{6}$', raw) else gen_code()
+            host = str(data.get('host') or '')[:200]
+            port = int(data.get('port') or 0)
+            api_key = str(data.get('apiKey') or '')[:200]
+            name = str(data.get('name') or '')[:100]
+            if not host or not (1 <= port <= 65535) or not api_key:
+                return self._send(400, {'ok': False, 'error': 'host/port/apiKey requis'})
+            with _lock:
+                pairs = pair_cleanup(load_pairs())
+                pairs[code] = {'host': host, 'port': port, 'apiKey': api_key, 'name': name, 'created': __import__('time').time(), 'used': False}
+                save_pairs(pairs)
+            return self._send(200, {'ok': True, 'code': code})
+
         key = norm_key(data.get('key'))
         hwid = str(data.get('hwid') or '')[:128]
         if route == '/activate':
