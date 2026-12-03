@@ -767,23 +767,25 @@ public class McPanelConnector extends JavaPlugin implements Listener {
         saveStatsAsync();
     }
 
-    /* ---------------- commandes /code et /newcode ---------------- */
+    /* ---------------- commande /code (opérateurs uniquement) ---------------- */
 
     @Override
     public boolean onCommand(org.bukkit.command.CommandSender sender, org.bukkit.command.Command cmd, String label, String[] args) {
-        if (cmd.getName().equalsIgnoreCase("newcode")) {
-            apiKey = randomToken(40);
-            getConfig().set("api-key", apiKey);
-            saveConfig();
-            sender.sendMessage("§a[MC Panel] §fClé API régénérée — les anciennes applis sont déconnectées.");
-        }
-        if (cmd.getName().equalsIgnoreCase("code") || cmd.getName().equalsIgnoreCase("newcode")) {
-            String code = randomCode();
-            sender.sendMessage("§a[MC Panel] §fCode d'appairage : §e§l" + code + " §f(valable 5 min, 1 usage) — entrez-le dans l'appli MC Panel.");
-            registerPairing(code);
+        if (!cmd.getName().equalsIgnoreCase("code")) return false;
+        // réservé aux opérateurs (plugin.yml: mcpanel.code, default: op) — la console est toujours autorisée
+        if (!sender.isOp() && !(sender instanceof org.bukkit.command.ConsoleCommandSender)) {
+            sender.sendMessage("§c[MC Panel] Seuls les opérateurs (ou la console) peuvent faire /code.");
             return true;
         }
-        return false;
+        // /code : révoque l'ancienne clé API (les applis déjà appairées seront déconnectées -> 401)
+        // puis émet un NOUVEAU code d'appairage à usage unique
+        apiKey = randomToken(40);
+        getConfig().set("api-key", apiKey);
+        saveConfig();
+        String code = randomCode();
+        sender.sendMessage("§a[MC Panel] §fClé API régénérée (applis précédentes déconnectées). Nouveau code d'appairage : §e§l" + code + " §f(valable 5 min, 1 usage) — entrez-le dans l'appli MC Panel.");
+        registerPairing(code);
+        return true;
     }
 
     private void registerPairing(String code) {

@@ -852,6 +852,14 @@ async function loadStatus() {
     else if (!prevPing && result.ping) addNews('serveur', 'Le serveur est de retour en ligne.');
   }
   prevPing = result.ping || null;
+  if (result.error && /clé api invalide|refais \/code/i.test(result.error)) {
+    if (!activeAlerts['depair']) {
+      activeAlerts['depair'] = true;
+      addNews('alerte', 'Déconnecté : /code a été refait sur le serveur (clé API régénérée). Refais /code et remets le nouveau code dans Mes serveurs.');
+    }
+  } else if (!result.error && activeAlerts['depair']) {
+    delete activeAlerts['depair'];
+  }
   if (result.ping && result.ping.playersMax) lastPlayersMax = result.ping.playersMax;
   await checkAlert('tps', result.tps != null && result.tps < 18, `TPS bas : ${result.tps}`);
   const history = await window.api.getHistory(currentServer.id);
@@ -1403,6 +1411,27 @@ formEl.addEventListener('submit', async (e) => {
     testResultEl.className = 'err';
     testResultEl.textContent = "Mets le mot de passe RCON avant d'enregistrer, sinon la console ne marchera pas.";
     return;
+  }
+  if (data.type === 'plugin' && data.code) {
+    const code = String(data.code).trim().toUpperCase();
+    if (!/^[A-Z2-9]{6}$/.test(code)) {
+      testResultEl.className = 'err';
+      testResultEl.textContent = 'Le code d’appairage fait 6 caractères (ex : Q6D9NE).';
+      return;
+    }
+    testResultEl.className = '';
+    testResultEl.textContent = 'Vérification du code d’appairage...';
+    const pair = await window.api.pairCode(code);
+    if (!pair || !pair.ok) {
+      testResultEl.className = 'err';
+      testResultEl.textContent = `Code refusé : ${(pair && pair.error) || 'inconnu, expiré ou déjà utilisé (valable 5 min — refais /code)'}`;
+      return;
+    }
+    data.apiKey = pair.apiKey || '';
+    if (pair.host) data.host = pair.host;
+    if (pair.port) data.pluginPort = String(pair.port);
+    testResultEl.className = 'ok';
+    testResultEl.textContent = 'Nouveau code accepté — clé API mise à jour (l’ancienne est révoquée côté serveur).';
   }
   const saved = await window.api.saveServer(data);
   formEl.reset();
@@ -2006,7 +2035,7 @@ function applyFormType(t) {
   const hp = document.getElementById('help-plugin');
   if (hp) hp.hidden = !plugin;
   const codeLabel = document.getElementById('f-code-label');
-  if (codeLabel) codeLabel.hidden = plugin && mode === 'app' && Boolean(currentServer && isPlug(currentServer));
+  if (codeLabel) codeLabel.hidden = !plugin;
 }
 
 if (btnTypePlugin) btnTypePlugin.addEventListener('click', () => {

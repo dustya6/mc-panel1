@@ -376,7 +376,7 @@
           <input id="f-host" type="text" placeholder="" required />
         </label>
         <div id="plugin-fields" hidden>
-          <label id="f-code-label">Code d’appairage (6 caractères) <span class="info" data-tip="Dans le jeu ou la console du serveur, tape /code (réservé aux opérateurs). Le code affiché (ex : Q6D9NE) est valable 5 minutes et ne sert qu’une fois. L’appli récupère ensuite automatiquement l’adresse, le port et la clé — aucun mot de passe à donner.">i</span>
+          <label id="f-code-label">Code d’appairage (6 caractères) <span class="info" data-tip="Dans le jeu ou la console du serveur, tape /code (réservé aux opérateurs). Le code affiché (ex : Q6D9NE) est valable 5 minutes et ne sert qu’une fois. Chaque /code régénère la clé API : les applis déjà appairées sont déconnectées. L’appli récupère ensuite automatiquement l’adresse, le port et la clé — aucun mot de passe à donner. En modification (Mes serveurs), laisse ce champ vide pour garder la clé actuelle.">i</span>
             <input id="f-code" type="text" maxlength="6" pattern="[A-Za-z2-9]{6}" placeholder="ex : Q6D9NE" autocomplete="off" spellcheck="false" style="text-transform:uppercase;letter-spacing:3px" />
           </label>
           <label>Port du plugin <span class="info" data-tip="Port HTTP du plugin McPanelConnector (25576 par défaut — plugins/McPanelConnector/config.yml, ligne port). Rempli automatiquement après le code.">i</span>
@@ -442,7 +442,7 @@
           <p><b>3.</b> Dans <code>plugins/McPanelConnector/config.yml</code>, mets <code>public-host: "TON_IP_PUBLIQUE"</code> (ex : <code>public-host: "62.220.136.19"</code>) pour que le code d’appairage contienne la bonne adresse, puis redémarre le serveur. Pour trouver l’IP publique : <code>curl ifconfig.me</code> sur la machine du serveur.</p>
           <p><b>4.</b> Dans le jeu (ou la console du serveur), tape <code>/code</code> — réservé aux opérateurs. Un code à 6 caractères s’affiche (valable 5 min, 1 usage).</p>
           <p><b>5.</b> Recopie ce code dans le champ ci-dessus et clique <b>Se connecter</b> : l’appli récupère seule l’adresse, le port et la clé API auprès du serveur d’appairage. <b>Aucun mot de passe</b> n’est demandé ni transmis, et les données passent ensuite directement entre ton PC et ton serveur.</p>
-          <p><b>Note :</b> <code>/newcode</code> régénère la clé API et déconnecte les applis déjà appairées (normal, en cas de doute).</p>
+          <p><b>Note :</b> chaque <code>/code</code> (réservé aux opérateurs) <b>régénère la clé API</b> : les applis déjà appairées sont <b>déconnectées</b> et devront remettre le nouveau code (Mes serveurs → Enregistrer avec le code). C'est voulu, en cas de doute.</p>
         </div>
       </details>
     </div>

@@ -6,12 +6,8 @@ description: Connecteur MC Panel — API HTTP protégée par clé API + appairag
 author: Capt
 commands:
   code:
-    description: Génère un code d'appairage MC Panel (valable 5 min, usage unique)
+    description: 'Régénère la clé API (déconnecte les applis déjà appairées) + nouveau code d''appairage (5 min, usage unique). Réservé aux opérateurs.'
     usage: /code
-    permission: mcpanel.code
-  newcode:
-    description: Régénère la clé API (déconnecte les applis liées) puis génère un nouveau code
-    usage: /newcode
     permission: mcpanel.code
 permissions:
   mcpanel.code:

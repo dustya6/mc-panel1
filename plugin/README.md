@@ -27,7 +27,7 @@ En dernier recours seulement, il télécharge `paper-api` avec curl **ou** wget.
    → un code à 6 caractères apparaît (valable 5 min, 1 usage)
 5. Dans l'appli MC Panel → « + Ajouter un serveur » → entrer ce code → appairé
 
-`/newcode` régénère la **clé API** (déconnecte les applis liées) puis donne un nouveau code.
+Chaque `/code` **régénère la clé API** : les applis déjà appairées sont **déconnectées** (elles reçoivent `401`) et doivent ré-entrer le nouveau code dans l'appli (Mes serveurs → Enregistrer avec le code). C'est voulu, en cas de doute.
 
 ## Configuration (`plugins/McPanelConnector/config.yml`, auto-créée)
 
@@ -58,5 +58,6 @@ api-key: "..."         # générée automatiquement au 1er démarrage — ne pas
 
 - Clé API en header `Bearer` sur toutes les routes (401 sinon)
 - `pairs.json` et `keys.json` côté serveur d'appariement sont dans `.gitignore`
-- Le code `/code` expire en 5 min et n'est utilisable qu'une fois
+- `/code` est réservé aux **opérateurs** (permission `mcpanel.code`, `default: op`) ; la console aussi
+- Le code `/code` expire en 5 min, n'est utilisable qu'une fois, et **révoque l'ancienne clé API** à chaque appel
 - Les données restent entre le serveur du client et son PC (rien ne transite par nous)
