@@ -723,6 +723,8 @@ public class McPanelConnector extends JavaPlugin implements Listener {
 
     // start : lance start-cmd maintenant ; restart : watchdog qui attend la mort du JVM courant puis lance start-cmd, puis /stop
     private JsonObject controlStart(boolean waitStop) {
+        reloadConfig(); // relit config.yml a chaque appel : edition de start-cmd sans redemarrer le serveur
+        startCmd = getConfig().getString("start-cmd", "");
         if (startCmd == null || startCmd.trim().isEmpty()) {
             return err("start-cmd est vide dans plugins/McPanelConnector/config.yml (ex : java -Xmx4G -jar paper-26.2.jar --nogui)");
         }
