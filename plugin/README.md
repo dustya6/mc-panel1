@@ -60,4 +60,5 @@ api-key: "..."         # générée automatiquement au 1er démarrage — ne pas
 - `pairs.json` et `keys.json` côté serveur d'appariement sont dans `.gitignore`
 - `/code` est réservé aux **opérateurs** (permission `mcpanel.code`, `default: op`) ; la console aussi
 - Le code `/code` expire en 5 min, n'est utilisable qu'une fois, et **révoque l'ancienne clé API** à chaque appel
+- Seul le **dernier** `/code` est valable : enregistrer un nouveau code invalide les anciens codes du même serveur côté serveur d'appariement (évite d'entrer un vieux code dont la clé est déjà révoquée)
 - Les données restent entre le serveur du client et son PC (rien ne transite par nous)

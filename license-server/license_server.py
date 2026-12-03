@@ -152,6 +152,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, {'ok': False, 'error': 'host/port/apiKey requis'})
             with _lock:
                 pairs = pair_cleanup(load_pairs())
+                # un nouveau /code invalide les anciens codes encore valides du MEME serveur (host:port) :
+                # seul le DERNIER code emis reste utilisable
+                for c, p in pairs.items():
+                    if not p.get('used') and p.get('host') == host and int(p.get('port') or 0) == port:
+                        p['used'] = True
                 pairs[code] = {'host': host, 'port': port, 'apiKey': api_key, 'name': name, 'created': __import__('time').time(), 'used': False}
                 save_pairs(pairs)
             return self._send(200, {'ok': True, 'code': code})

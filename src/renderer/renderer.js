@@ -313,9 +313,14 @@ async function doConnect() {
     data.apiKey = pendingPairKey;
     testResultEl.textContent = 'Code OK — connexion au plugin du serveur...';
     const res = await window.api.testServer(data);
+    if (!res.ping && /clé api invalide/i.test(res.error || '')) {
+      testResultEl.className = 'err';
+      testResultEl.textContent = 'Code accepté mais clé refusée par le serveur : un /code plus récent a révoqué celle-ci. Refais /code et entre le DERNIER code affiché (valable 5 min).';
+      return;
+    }
     if (!res.ping) {
       testResultEl.className = 'err';
-      testResultEl.textContent = `Plugin injoignable : ${res.error || 'ping impossible'} — vérifie que le serveur tourne et que le port ${data.pluginPort}/tcp est ouvert.`;
+      testResultEl.textContent = `Plugin injoignable : ${res.error || 'ping impossible'} — serveur éteint ? port ${data.pluginPort}/tcp ouvert ? public-host renseigné dans la config du plugin ?`;
       return;
     }
     testResultEl.className = 'ok';
