@@ -1,5 +1,14 @@
 # MC Panel
 
+## TODO site de vente (à faire quand on refait le site — PAS maintenant)
+
+- **Compatibilité à afficher** : plugin OK sur **Paper / Spigot / Purpur 1.13+** (recommandé 1.16.5+), **Mohist/Arclight** OK ; **PAS** NeoForge/Forge/Fabric purs ni proxies (Bungee/Velocity) ; Folia non testé. Java = celui du serveur (17 pour 1.17+, 21 pour 1.20.5+).
+- **Procédure client à afficher** : installer `mc-panel-connector.jar` (release GitHub ou upload panneau hébergeur) → `ufw allow 25576/tcp` (+ pare-feu hébergeur) → `public-host` dans `plugins/McPanelConnector/config.yml` → redémarrer → `/code` (op uniquement) → coller le code dans l'appli (5 min, 1 usage, chaque /code révoque l'ancienne clé) → aucun mot de passe.
+- Boutons Démarrer/Arrêter/Redémarrer : nécessitent `start-cmd` dans la config du plugin.
+- Licence : `XXXX-XXXX-XXXX-XXXX`, 2 PC max, vérif en ligne + 7 j de grâce, révoquée = supprimée côté appli.
+- Page de vente : paiement Worldline, remboursement 14 j, CGU, éditeur (nom/adresse/email en Suisse), mention "non affilié à Mojang/Microsoft", confidentialité (données en local, avatars via mc-heads.net).
+- Téléchargements : .exe Windows (+ .dmg macOS / .AppImage Linux si buildés) + `mc-panel-connector.jar`.
+
 > Site de vente (page d'achat + paiement Worldline + téléchargement) : voir [`site/README.md`](site/README.md).
 > Serveur de licences (anti-revente) : voir [`license-server/README.md`](license-server/README.md).
 > Plugin serveur (connexion sans mot de passe, appairage /code) : voir [`plugin/README.md`](plugin/README.md).
