@@ -83,7 +83,7 @@ public class McPanelConnector extends JavaPlugin implements Listener {
 
     @Override
     public void onEnable() {
-        saveDefaultConfig();
+        try { saveDefaultConfig(); } catch (Exception ignored) {} // config.yml embarqué dans le jar
         dataDir = getDataFolder().toPath();
         statsFile = dataDir.resolve("stats.json");
         autosDir = dataDir.resolve("autos");
