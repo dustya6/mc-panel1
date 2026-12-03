@@ -63,7 +63,7 @@ start-cmd: ""          # ex : java -Xms4G -Xmx4G -jar paper-26.2.jar --nogui  (b
  — uptime, record, monde (taille+régions), morts+top tueur, temps de jeu, commandes
 - `GET /api/plugins`, `POST /api/plugins/install {"url":"https://...","fileName":"x.jar"}`, `POST /api/plugins/delete {"fileName":"x.jar"}`
 - `POST /api/control {"action":"save|stop|start|restart"}` — `start`/`restart` lancent le `start-cmd` de `config.yml` (restart = watchdog qui attend la fin du JVM puis relance)
-- Automatisations : `GET /api/auto/list`, `POST /api/auto/save {"id":"auto1","name":"...","enabled":true,"tasks":[{"type":"command","cmd":"say hello","everySec":600},{"type":"backup","everySec":86400},{"type":"restart","daily":"04:00"}]}`, `POST /api/auto/delete {"id":...}`, `POST /api/auto/run {"id":...}` (test immédiat), `GET /api/auto/log?id=...&n=200`
+- Automatisations : `GET /api/auto/list`, `POST /api/auto/save {"id":"auto1","name":"...","enabled":true,"tasks":[{"type":"command","cmd":"say hello","everySec":600},{"type":"backup","everySec":86400},{"type":"restart","daily":"04:00"},{"type":"start","daily":"08:00"}]}`, `POST /api/auto/delete {"id":...}`, `POST /api/auto/run {"id":...}` (test immédiat), `GET /api/auto/log?id=...&n=200`
 
 ## Sécurité
 

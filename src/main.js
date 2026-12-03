@@ -10,7 +10,7 @@ const { Client } = require('ssh2');
 
 let mainWindow = null;
 const logStreams = new Map();
-const BUILD = 'plugin-v5';
+const BUILD = 'plugin-v6';
 
 // ---- Licence (niveau 2 : activation en ligne sur NOTRE serveur) ----
 // REMPLACE par l'URL HTTPS de ton serveur de licences avant la vraie vente
@@ -380,6 +380,7 @@ function compilePluginAuto(auto) {
       case 'a_mnt_on': t = { type: 'command', cmd: 'whitelist on' }; break;
       case 'a_mnt_off': t = { type: 'command', cmd: 'whitelist off' }; break;
       case 'a_backup': t = { type: 'backup' }; break;
+      case 'a_start': t = { type: 'start' }; break;
       case 'a_stop': case 'a_restart': t = { type: 'restart' }; break;
       default: ignored.push(b.label || b.kind); continue;
     }

@@ -272,7 +272,7 @@
     a.enabled = a.enabled === false;
     await persist();
     const r = await window.api.autoDeploy({ id: S.serverId, auto: a }).catch((e) => ({ ok: false, error: String(e) }));
-    if (r && r.ok) listStatus(a.enabled ? '✓ Activée et déployée sur le VPS' : '✓ Désactivée sur le VPS (cron commenté, watcher arrêté)');
+    if (r && r.ok) listStatus(a.enabled ? '✓ Activée et déployée sur le serveur' : '✓ Désactivée sur le serveur');
     else listStatus('Erreur : ' + ((r && (r.error || (r.problems || []).join(' | '))) || 'échec du déploiement'));
     renderList();
   }
@@ -603,6 +603,7 @@
     collect(a.blocks);
     if (!all.some((b) => b.cat === 'action')) errs.push({ level: 'error', msg: 'Ajoute au moins une action (bloc bleu).', uid: null });
     const hasBackup = all.some((b) => b.kind === 'a_backup');
+    const plug = Boolean(S.server && (S.server.type === 'plugin' || S.server.hasApiKey)); // mode plugin : commandes via /api/command, start via start-cmd du plugin
     const ORDER_KINDS = ['e_on_fail', 'e_noresp', 'e_backup_fail', 'e_log_err', 'e_retry', 't_redo'];
     const walk = (list, prevAction) => {
       let prev = prevAction;
@@ -615,8 +616,8 @@
         if (b.kind === 't_repeat' && (Number(b.params.n) < 1 || Number(b.params.n) > 1000)) errs.push({ level: 'error', msg: '« Répéter » : entre 1 et 1000.', uid: b.uid });
         if (b.kind === 't_repeat_until' && !b.params.cond) errs.push({ level: 'error', msg: '« Répéter jusqu’à… » : choisis une condition.', uid: b.uid });
         if (b.kind === 'c_if' && !b.params.cond) errs.push({ level: 'error', msg: '« SI / SINON » : choisis une condition.', uid: b.uid });
-        if (RCON_ACTIONS.includes(b.kind) && S.server && !S.server.hasPassword) errs.push({ level: 'error', msg: `« ${m.label} » a besoin du mot de passe RCON — renseigne-le dans Mes serveurs.`, uid: b.uid });
-        if ((b.kind === 'a_start' || b.kind === 'a_restart') && S.server && !S.server.startCmd) errs.push({ level: 'error', msg: `« ${m.label} » a besoin de la « commande de démarrage » — renseigne-la dans Mes serveurs (section SSH).`, uid: b.uid });
+        if (RCON_ACTIONS.includes(b.kind) && S.server && !S.server.hasPassword && !plug) errs.push({ level: 'error', msg: `« ${m.label} » a besoin du mot de passe RCON — renseigne-le dans Mes serveurs.`, uid: b.uid });
+        if ((b.kind === 'a_start' || b.kind === 'a_restart') && S.server && !S.server.startCmd && !plug) errs.push({ level: 'error', msg: `« ${m.label} » a besoin de la « commande de démarrage » — renseigne-la dans Mes serveurs (section SSH).`, uid: b.uid });
         // mauvais ordre -> erreur : ces blocs doivent suivre un autre bloc dans la meme zone
         if (ORDER_KINDS.includes(b.kind) && !prev) errs.push({ level: 'error', msg: `« ${m.label} » : place ce bloc APRÈS un autre bloc.`, uid: b.uid });
         // conditions de sauvegarde avant toute sauvegarde -> erreur d'ordre
@@ -679,9 +680,9 @@
       if (hasErrors(a)) { renderValidation(); flashStatus('Corrige les erreurs (✕) en dessous avant de déployer.'); return; }
       a.enabled = true; // déployer = activer
       await persist(); renderList(); renderValidation();
-      flashStatus('Déploiement sur le VPS…');
+      flashStatus('Déploiement sur le serveur…');
       const r = await window.api.autoDeploy({ id: S.serverId, auto: a });
-      if (r.ok) flashStatus(`✓ Déployée et activée (${r.cron.length} ligne(s) cron${r.watcher ? ' + watcher' : ''})`);
+      if (r.ok) flashStatus(r.plugin ? '✓ Déployé et activé (via le plugin)' : `✓ Déployé et activé (${r.cron.length} ligne(s) cron${r.watcher ? ' + watcher' : ''})`);
       else flashStatus(`Erreur : ${r.error || (r.problems || []).join(' | ') || 'échec du déploiement'}`);
     });
   }

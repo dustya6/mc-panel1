@@ -676,6 +676,11 @@ public class McPanelConnector extends JavaPlugin implements Listener {
                             autoLogLine(a.id, "BACKUP " + res);
                         });
                     }
+                } else if (type.equals("start")) {
+                    if (manual || shouldRunNow(t)) {
+                        autoLogLine(a.id, "START via control");
+                        controlStart(false);
+                    }
                 } else if (type.equals("restart")) {
                     if (manual || shouldRunNow(t)) {
                         autoLogLine(a.id, "RESTART (stop)");
