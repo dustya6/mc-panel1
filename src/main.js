@@ -301,7 +301,7 @@ async function pluginReq(server, method, apiPath, body, timeoutMs = 10000) {
     if (!r.ok && !(data && data.ok)) throw new Error(String((data && data.error) || ('HTTP ' + r.status)));
     return data;
   } catch (err) {
-    if (err && err.name === 'AbortError') throw new Error('Le plugin ne répond pas (timeout) — serveur éteint ou port ' + (Number(server.pluginPort) || 25576) + ' fermé ?');
+    if (err && err.name === 'AbortError') throw new Error('Le plugin ne répond pas (timeout) sur ' + pluginBase(server) + ' — serveur éteint, port ' + (Number(server.pluginPort) || 25576) + '/tcp fermé (ufw + pare-feu hébergeur), ou mauvaise IP (public-host) ?');
     throw err;
   } finally { clearTimeout(t); }
 }
