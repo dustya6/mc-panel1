@@ -21,6 +21,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.management.ManagementFactory;
 import java.net.HttpURLConnection;
@@ -159,10 +160,10 @@ public class McPanelConnector extends JavaPlugin implements Listener {
         }
     }
 
-    private void handleApi(HttpExchange ex) {
+    private boolean handleApi(HttpExchange ex) {
         try {
             addCors(ex);
-            if (ex.getRequestMethod().equalsIgnoreCase("OPTIONS")) { ex.sendResponseHeaders(204, -1); ex.close(); return; }
+            if (ex.getRequestMethod().equalsIgnoreCase("OPTIONS")) { ex.sendResponseHeaders(204, -1); ex.close(); return true; }
             String auth = ex.getRequestHeaders().getFirst("Authorization");
             if (auth == null || !auth.equals("Bearer " + apiKey)) { sendJson(ex, 401, err("clé API invalide")); return; }
             String path = ex.getRequestURI().getPath();
@@ -215,9 +216,6 @@ public class McPanelConnector extends JavaPlugin implements Listener {
                     JsonObject p = new JsonObject();
                     p.addProperty("file", f.getName());
                     org.bukkit.plugin.Plugin pl = Bukkit.getPluginManager().getPlugin(f.getName().replace(".jar", ""));
-                    if (pl == null) for (org.bukkit.plugin.Plugin x : Bukkit.getPluginManager().getPlugins()) {
-                        try { if (x.getFile().equals(f)) { pl = x; break; } } catch (Exception ignored) {}
-                    }
                     p.addProperty("loaded", pl != null && pl.isEnabled());
                     p.addProperty("name", pl != null ? pl.getName() : f.getName());
                     p.addProperty("version", pl != null ? pl.getDescription().getVersion() : "");
@@ -277,18 +275,20 @@ public class McPanelConnector extends JavaPlugin implements Listener {
         } catch (Exception e) {
             try { sendJson(ex, 500, err("erreur: " + e.getMessage())); } catch (Exception ignored) {}
         }
+        return false;
     }
 
     /* ---------------- JSON helpers ---------------- */
 
     private JsonObject ok() { JsonObject o = new JsonObject(); o.addProperty("ok", true); return o; }
     private JsonObject err(String m) { JsonObject o = new JsonObject(); o.addProperty("ok", false); o.addProperty("error", m); return o; }
-    private void sendJson(HttpExchange ex, int code, JsonObject o) throws java.io.IOException {
+    private boolean sendJson(HttpExchange ex, int code, JsonObject o) throws java.io.IOException {
         byte[] b = gson.toJson(o).getBytes(StandardCharsets.UTF_8);
         ex.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
         ex.sendResponseHeaders(code, b.length);
         try (OutputStream os = ex.getResponseBody()) { os.write(b); }
         ex.close();
+        return true;
     }
     private void addCors(HttpExchange ex) {
         ex.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
