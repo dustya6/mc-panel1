@@ -177,9 +177,13 @@ function setMode(m) {
   if (m === 'app') serversFormSlot.appendChild(formCard);
   else setupFormSlot.appendChild(formCard);
   if (m === 'setup') {
-    setupType = null;
-    setupChoiceEl.hidden = false;
-    setupFormSlot.hidden = true;
+    // un seul moyen de connexion : le plugin MC-Panel (formulaire ouvert directement)
+    setupType = 'plugin';
+    applyFormType('plugin');
+    setupChoiceEl.hidden = false; // ne contient plus que le bouton Retour
+    setupFormSlot.hidden = false;
+    const fc0 = document.getElementById('f-code');
+    if (fc0) fc0.focus();
   } else {
     setupChoiceEl.hidden = true;
     setupFormSlot.hidden = false;
@@ -233,7 +237,7 @@ async function pluginApi(path, method, body) {
 }
 
 function formData() {
-  const type = mode === 'app' ? ((currentServer && currentServer.type) || 'vps') : (setupType || 'vps');
+  const type = mode === 'app' ? ((currentServer && currentServer.type) || 'plugin') : (setupType || 'plugin');
   const rawHost = field('f-host');
   if (type === 'plugin') {
     return {
@@ -2053,22 +2057,15 @@ function applyFormType(t) {
   if (codeLabel) codeLabel.hidden = !plugin;
 }
 
-if (btnTypePlugin) btnTypePlugin.addEventListener('click', () => {
-  setupType = 'plugin';
-  applyFormType('plugin');
-  setupChoiceEl.hidden = true;
-  setupFormSlot.hidden = false;
-  const fc = document.getElementById('f-code');
-  if (fc) fc.focus();
-});
-btnTypeAternos.addEventListener('click', () => {
+// les choix Aternos / VPS ont été retirés de l'interface : seul le plugin reste (ouvert auto dans setMode)
+if (btnTypeAternos) btnTypeAternos.addEventListener('click', () => {
   setupType = 'aternos';
   applyFormType('aternos');
   setupChoiceEl.hidden = true;
   setupFormSlot.hidden = false;
   if (fHostInput) fHostInput.focus();
 });
-btnTypeVps.addEventListener('click', () => {
+if (btnTypeVps) btnTypeVps.addEventListener('click', () => {
   setupType = 'vps';
   applyFormType('vps');
   setupChoiceEl.hidden = true;

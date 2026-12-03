@@ -52,10 +52,8 @@
       <section id="setup" hidden>
         <div class="setup-grid">
         <div id="setup-choice">
-          <h2>Quel type de serveur ?</h2>
-          <button type="button" id="btn-type-plugin" class="primary big type-btn">Plugin MC-Panel (recommandé)<span class="hint">Aucun mot de passe : installe mc-panel-connector.jar sur le serveur, puis fais /code dans le jeu</span></button>
-          <button type="button" id="btn-type-aternos" class="big type-btn">Aternos (gratuit)<span class="hint">Adresse xxx.aternos.me:PORT — pas besoin de RCON ni SSH</span></button>
-          <button type="button" id="btn-type-vps" class="big type-btn">Mon VPS / serveur avec RCON<span class="hint">IP + ports + mot de passe RCON + SSH optionnel (logs en direct)</span></button>
+          <h2>Appairer ton serveur</h2>
+          <p class="hint">Mets <code>mc-panel-connector.jar</code> dans <code>plugins/</code> de ton serveur Minecraft, ouvre le port <code>25576/tcp</code>, redémarre le serveur — puis fais <code>/code</code> dans le jeu (ou la console) et entre le code à 6 caractères ci-dessous. <b>Aucun mot de passe.</b></p>
           <button type="button" id="btn-setup-back" class="ghost">&larr; Retour</button>
         </div>
         <div id="setup-form-slot" hidden></div>
