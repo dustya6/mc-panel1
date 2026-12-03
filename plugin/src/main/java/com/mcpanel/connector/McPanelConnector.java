@@ -63,6 +63,7 @@ public class McPanelConnector extends JavaPlugin implements Listener {
     private String bind = "0.0.0.0";
     private String pairServer = "";
     private String publicHost = "";
+    private String startCmd = "";
     private long startTime;
     private long installedAt;
 
@@ -92,6 +93,7 @@ public class McPanelConnector extends JavaPlugin implements Listener {
         port = getConfig().getInt("port", 25576);
         bind = getConfig().getString("bind", "0.0.0.0");
         pairServer = getConfig().getString("pair-server", "http://62.220.136.19:8787");
+        startCmd = getConfig().getString("start-cmd", "");
         publicHost = getConfig().getString("public-host", "");
         if (publicHost.isEmpty()) publicHost = Bukkit.getIp();
         if (publicHost.isEmpty() || publicHost.equals("0.0.0.0")) {
@@ -292,11 +294,12 @@ public class McPanelConnector extends JavaPlugin implements Listener {
                 String action = req.has("action") ? req.get("action").getAsString() : "";
                 return sendJson(ex, 200, sync(() -> {
                     switch (action) {
-                        case "save": Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "save-all"); break;
-                        case "stop": case "restart": Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "stop"); break;
-                        default: return err("action inconnue (save|stop|restart)");
+                        case "save": Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "save-all"); return ok();
+                        case "stop": Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "stop"); return ok();
+                        case "start": return controlStart(false);
+                        case "restart": return controlStart(true);
+                        default: return err("action inconnue (save|stop|start|restart)");
                     }
-                    return ok();
                 }));
             }
             if (path.equals("/api/auto/list")) return sendJson(ex, 200, autoListJson());
@@ -713,6 +716,40 @@ public class McPanelConnector extends JavaPlugin implements Listener {
             }
             return "OK " + out.getName() + " (" + out.length() + " octets)";
         } catch (Exception e) { return "ECHEC " + e.getMessage(); }
+    }
+
+    /* ---------------- démarrage / redémarrage depuis le plugin (start-cmd dans config.yml) ---------------- */
+    private static String shQuote(String s) { return "'" + String.valueOf(s).replace("'", "'\\''") + "'"; }
+
+    // start : lance start-cmd maintenant ; restart : watchdog qui attend la mort du JVM courant puis lance start-cmd, puis /stop
+    private JsonObject controlStart(boolean waitStop) {
+        if (startCmd == null || startCmd.trim().isEmpty()) {
+            return err("start-cmd est vide dans plugins/McPanelConnector/config.yml (ex : java -Xmx4G -jar paper-26.2.jar --nogui)");
+        }
+        final File dir = getDataFolder().getParentFile().getParentFile(); // racine du serveur
+        final long pid = ProcessHandle.current().pid();
+        final boolean w = waitStop;
+        final String cmd = startCmd.trim();
+        Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
+            try {
+                StringBuilder sb = new StringBuilder("#!/usr/bin/env bash\n");
+                if (w) sb.append("while kill -0 ").append(pid).append(" 2>/dev/null; do sleep 2; done\n");
+                sb.append("cd ").append(shQuote(dir.getAbsolutePath())).append("\n");
+                sb.append("nohup setsid ").append(cmd).append(" >/dev/null 2>&1 &\n");
+                File f = new File(dir, ".mcpanel-start.sh");
+                Files.writeString(f.toPath(), sb.toString(), StandardCharsets.UTF_8);
+                f.setExecutable(true);
+                new ProcessBuilder("nohup", "setsid", "bash", f.getAbsolutePath())
+                        .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                        .redirectError(ProcessBuilder.Redirect.DISCARD)
+                        .start();
+                push(eventBuf, System.currentTimeMillis() + " CONTROL start" + (w ? "/restart" : "") + " -> " + cmd);
+            } catch (Exception e) {
+                push(eventBuf, System.currentTimeMillis() + " ERR start: " + e.getMessage());
+            }
+        });
+        if (waitStop) Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "stop");
+        return ok();
     }
 
     /* ---------------- persistance stats ---------------- */

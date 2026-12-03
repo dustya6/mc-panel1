@@ -2089,8 +2089,8 @@ function updateSrvButtons() {
   if (!btnSrvStart) return;
   const plug = isPlug(currentServer);
   const hasStartCmd = Boolean(currentServer && currentServer.startCmd) && !plug;
-  btnSrvStart.disabled = srvRunning || !hasStartCmd;
-  if (plug) btnSrvStart.title = 'En mode plugin, démarre le serveur toi-même : le plugin tourne quand le serveur tourne.';
+  btnSrvStart.disabled = srvRunning || (!hasStartCmd && !plug);
+  if (plug) btnSrvStart.title = 'Démarre le serveur via start-cmd (plugins/McPanelConnector/config.yml).';
   btnSrvStop.disabled = !srvRunning;
   btnSrvRestart.disabled = !srvRunning;
 }
@@ -2163,7 +2163,12 @@ async function srvStop() {
 
 async function srvStart() {
   if (isPlug(currentServer)) {
-    if (srvCtlStatus) srvCtlStatus.textContent = 'En mode plugin, démarre le serveur toi-même (le plugin tourne avec le serveur).';
+    try {
+      await pluginApi('/api/control', 'POST', { action: 'start' });
+      if (srvCtlStatus) srvCtlStatus.textContent = 'Démarrage envoyé au serveur (start-cmd de plugins/McPanelConnector/config.yml)...';
+    } catch (err) {
+      if (srvCtlStatus) srvCtlStatus.textContent = 'Erreur : ' + err.message;
+    }
     return;
   }
   if (!currentServer.startCmd) {

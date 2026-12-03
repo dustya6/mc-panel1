@@ -37,6 +37,7 @@ bind: 0.0.0.0          # adresse d'écoute
 public-host: ""        # IP publique du serveur (si vide = détection auto)
 pair-server: "http://62.220.136.19:8787"  # serveur d'appariement (licences)
 api-key: "..."         # générée automatiquement au 1er démarrage — ne pas partager
+start-cmd: ""          # ex : java -Xms4G -Xmx4G -jar paper-26.2.jar --nogui  (boutons Démarrer/Redémarrer de l'appli)
 ```
 
 ## API (toutes les routes exigent `Authorization: Bearer <api-key>`)
@@ -51,7 +52,7 @@ api-key: "..."         # générée automatiquement au 1er démarrage — ne pas
 - `GET /api/search?q=leon` — recherche de joueurs (usercache.json + connexions dans les logs) → `{"names":[...],"count":N}`
  — uptime, record, monde (taille+régions), morts+top tueur, temps de jeu, commandes
 - `GET /api/plugins`, `POST /api/plugins/install {"url":"https://...","fileName":"x.jar"}`, `POST /api/plugins/delete {"fileName":"x.jar"}`
-- `POST /api/control {"action":"save|stop|restart"}`
+- `POST /api/control {"action":"save|stop|start|restart"}` — `start`/`restart` lancent le `start-cmd` de `config.yml` (restart = watchdog qui attend la fin du JVM puis relance)
 - Automatisations : `GET /api/auto/list`, `POST /api/auto/save {"id":"auto1","name":"...","enabled":true,"tasks":[{"type":"command","cmd":"say hello","everySec":600},{"type":"backup","everySec":86400},{"type":"restart","daily":"04:00"}]}`, `POST /api/auto/delete {"id":...}`, `POST /api/auto/run {"id":...}` (test immédiat), `GET /api/auto/log?id=...&n=200`
 
 ## Sécurité

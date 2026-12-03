@@ -440,6 +440,7 @@
           <p><b>3.</b> Dans <code>plugins/McPanelConnector/config.yml</code>, mets <code>public-host: "TON_IP_PUBLIQUE"</code> (ex : <code>public-host: "62.220.136.19"</code>) pour que le code d’appairage contienne la bonne adresse, puis redémarre le serveur. Pour trouver l’IP publique : <code>curl ifconfig.me</code> sur la machine du serveur.</p>
           <p><b>4.</b> Dans le jeu (ou la console du serveur), tape <code>/code</code> — réservé aux opérateurs. Un code à 6 caractères s’affiche (valable 5 min, 1 usage).</p>
           <p><b>5.</b> Recopie ce code dans le champ ci-dessus et clique <b>Se connecter</b> : l’appli récupère seule l’adresse, le port et la clé API auprès du serveur d’appairage. <b>Aucun mot de passe</b> n’est demandé ni transmis, et les données passent ensuite directement entre ton PC et ton serveur.</p>
+          <p><b>Démarrer / Redémarrer depuis l'appli :</b> renseigne <code>start-cmd</code> dans <code>plugins/McPanelConnector/config.yml</code> (ex : <code>start-cmd: "java -Xms4G -Xmx4G -jar paper-26.2.jar --nogui"</code>) — les boutons de la page Serveur l'utiliseront (le plugin relance la commande après l'arrêt).</p>
           <p><b>Note :</b> chaque <code>/code</code> (réservé aux opérateurs) <b>régénère la clé API</b> : les applis déjà appairées sont <b>déconnectées</b> et devront remettre le nouveau code (Mes serveurs → Enregistrer avec le code). C'est voulu, en cas de doute.</p>
         </div>
       </details>
