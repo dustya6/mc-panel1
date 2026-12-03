@@ -1,4 +1,14 @@
-# MC-Panel-Connector (plugin Paper)
+# MC-Panel-Connector (plugin Bukkit : Paper / Spigot / Purpur)
+
+## Compatibilité
+
+- **Paper, Purpur, Spigot : oui**, versions **1.13+** (recommandé 1.16.5+ ; testé sur Paper 1.20.6 et 26.2). Le plugin n'utilise que l'API Bukkit stable + le JDK (HttpServer) + Gson embarqué.
+- **Mohist / Arclight** (Forge+Spigot hybrides) : oui, c'est de l'API Spigot dessous.
+- **NeoForge / Forge / Fabric purs : non** — ce sont des chargeurs de mods, pas Bukkit (il faudrait réécrire en mod NeoForge).
+- **Proxies (BungeeCord / Velocity) : non** — c'est un plugin de *serveur*, pas de proxy.
+- **Folia** : non testé (threading différent).
+- Java requis = celui du serveur (Java 17 pour MC 1.17+, Java 21 pour MC 1.20.5+).
+
 
 Plugin à installer sur le serveur Minecraft du client. Il ouvre une **API HTTP locale**
 (protégée par une clé API) et permet l'**appairage par `/code`** — aucun mot de passe.
