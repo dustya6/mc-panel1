@@ -730,7 +730,7 @@ public class McPanelConnector extends JavaPlugin implements Listener {
         }
         // SPAWN SYNCHRONE, AVANT le /stop : une tâche async du scheduler ne tournerait plus
         // une fois l'arrêt lancé -> le watchdog ne serait jamais créé
-        final File dir = getDataFolder().getParentFile().getParentFile(); // racine du serveur
+        final File dir = getDataFolder().getAbsoluteFile().getParentFile().getParentFile(); // racine du serveur (getDataFolder() est relatif -> getAbsoluteFile() désormais résolu via le cwd)
         final long pid = ProcessHandle.current().pid();
         final String cmd = startCmd.trim();
         try {
