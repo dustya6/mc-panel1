@@ -3,7 +3,7 @@
 # A lancer sur le VPS (ou un PC avec un JDK 21+) :  ./build.sh
 # Ordre de priorité pour la bibliothèque Paper :
 #   1. ./paper-api.jar (déjà téléchargé)
-#   2. le jar du serveur présent sur le VPS (~/minecraft/paper-*.jar)  <- aucun téléchargement
+#   2. le jar du serveur sur le VPS (~/paper.jar, ~/minecraft/paper*.jar...) <- aucun téléchargement
 #   3. téléchargement via curl OU wget
 set -e
 cd "$(dirname "$0")"
@@ -14,7 +14,7 @@ if [ -f paper-api.jar ]; then
 elif [ -n "$SERVER_JAR" ] && [ -f "$SERVER_JAR" ]; then
   CP_JAR="$SERVER_JAR"
 else
-  FOUND=$(ls ~/minecraft/paper-*.jar 2>/dev/null | head -1 || true)
+  FOUND=$(ls ~/paper.jar ~/minecraft/paper*.jar ~/minecraft/server*.jar ~/minecraft/*.jar 2>/dev/null | head -1 || true)
   if [ -n "$FOUND" ]; then
     CP_JAR="$FOUND"
     echo "Utilisation du jar du serveur : $CP_JAR"
