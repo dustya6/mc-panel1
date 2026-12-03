@@ -165,7 +165,7 @@ public class McPanelConnector extends JavaPlugin implements Listener {
             addCors(ex);
             if (ex.getRequestMethod().equalsIgnoreCase("OPTIONS")) { ex.sendResponseHeaders(204, -1); ex.close(); return true; }
             String auth = ex.getRequestHeaders().getFirst("Authorization");
-            if (auth == null || !auth.equals("Bearer " + apiKey)) { sendJson(ex, 401, err("clé API invalide")); return; }
+            if (auth == null || !auth.equals("Bearer " + apiKey)) { sendJson(ex, 401, err("clé API invalide")); return false; }
             String path = ex.getRequestURI().getPath();
             String query = ex.getRequestURI().getRawQuery();
             String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
