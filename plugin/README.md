@@ -47,7 +47,9 @@ api-key: "..."         # générée automatiquement au 1er démarrage — ne pas
 - `POST /api/command {"cmd":"say hi"}` — exécute une commande console
 - `GET /api/players`, `GET /api/bans`
 - `POST /api/player {"name":"Steve","action":"kick|ban|unban|op|deop|gamemode|tell|whitelist_add|whitelist_remove","arg":"..."}`
-- `GET /api/stats` — uptime, record, monde (taille+régions), morts+top tueur, temps de jeu, commandes
+- `GET /api/stats`
+- `GET /api/search?q=leon` — recherche de joueurs (usercache.json + connexions dans les logs) → `{"names":[...],"count":N}`
+ — uptime, record, monde (taille+régions), morts+top tueur, temps de jeu, commandes
 - `GET /api/plugins`, `POST /api/plugins/install {"url":"https://...","fileName":"x.jar"}`, `POST /api/plugins/delete {"fileName":"x.jar"}`
 - `POST /api/control {"action":"save|stop|restart"}`
 - Automatisations : `GET /api/auto/list`, `POST /api/auto/save {"id":"auto1","name":"...","enabled":true,"tasks":[{"type":"command","cmd":"say hello","everySec":600},{"type":"backup","everySec":86400},{"type":"restart","daily":"04:00"}]}`, `POST /api/auto/delete {"id":...}`, `POST /api/auto/run {"id":...}` (test immédiat), `GET /api/auto/log?id=...&n=200`

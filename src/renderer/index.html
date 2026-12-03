@@ -53,7 +53,8 @@
         <div class="setup-grid">
         <div id="setup-choice">
           <h2>Quel type de serveur ?</h2>
-          <button type="button" id="btn-type-aternos" class="primary big type-btn">Aternos (gratuit)<span class="hint">Adresse xxx.aternos.me:PORT — pas besoin de RCON ni SSH</span></button>
+          <button type="button" id="btn-type-plugin" class="primary big type-btn">Plugin MC-Panel (recommandé)<span class="hint">Aucun mot de passe : installe mc-panel-connector.jar sur le serveur, puis fais /code dans le jeu</span></button>
+          <button type="button" id="btn-type-aternos" class="big type-btn">Aternos (gratuit)<span class="hint">Adresse xxx.aternos.me:PORT — pas besoin de RCON ni SSH</span></button>
           <button type="button" id="btn-type-vps" class="big type-btn">Mon VPS / serveur avec RCON<span class="hint">IP + ports + mot de passe RCON + SSH optionnel (logs en direct)</span></button>
           <button type="button" id="btn-setup-back" class="ghost">&larr; Retour</button>
         </div>
@@ -374,6 +375,15 @@
         <label><span id="host-label">Adresse IP</span> <span class="info" id="host-info" data-tip="IP publique de la machine qui héberge le serveur. Pour la trouver, sur le serveur tape : curl ifconfig.me (IP publique) ou hostname -I (IP locale si même réseau).">i</span>
           <input id="f-host" type="text" placeholder="" required />
         </label>
+        <div id="plugin-fields" hidden>
+          <label id="f-code-label">Code d’appairage (6 caractères) <span class="info" data-tip="Dans le jeu ou la console du serveur, tape /code (réservé aux opérateurs). Le code affiché (ex : Q6D9NE) est valable 5 minutes et ne sert qu’une fois. L’appli récupère ensuite automatiquement l’adresse, le port et la clé — aucun mot de passe à donner.">i</span>
+            <input id="f-code" type="text" maxlength="6" pattern="[A-Za-z2-9]{6}" placeholder="ex : Q6D9NE" autocomplete="off" spellcheck="false" style="text-transform:uppercase;letter-spacing:3px" />
+          </label>
+          <label>Port du plugin <span class="info" data-tip="Port HTTP du plugin McPanelConnector (25576 par défaut — plugins/McPanelConnector/config.yml, ligne port). Rempli automatiquement après le code.">i</span>
+            <input id="f-plugin-port" type="number" value="25576" />
+          </label>
+          <p class="hint">Après le code, l’adresse IP et le port sont remplis automatiquement (champ <code>public-host</code> du plugin) — tu peux les corriger si besoin. Ouvre le port 25576/tcp dans le pare-feu du serveur : <code>sudo ufw allow 25576/tcp</code>.</p>
+        </div>
         <div id="vps-fields">
         <div class="grid2">
           <label>Port query <span class="info" data-tip="Port du jeu : dans server.properties, ligne server-port (25565 par défaut). Sert à voir les joueurs en ligne sans mot de passe.">i</span>
@@ -422,6 +432,17 @@
           <p><b>Pare-feu</b> — ouvre les ports 25565/udp et 25575/tcp sur la machine du serveur : <code>sudo ufw allow 25565/udp</code> et <code>sudo ufw allow 25575/tcp</code>. Sur un VPS, ouvre-les aussi dans le pare-feu du fournisseur (panneau web).</p>
           <p><b>SSH (logs en direct)</b> — pour afficher le chat et les logs du serveur dans la page Console : remplis le <b>port SSH</b> (22), ton <b>utilisateur SSH</b> et ton <b>mot de passe SSH</b>. Côté serveur, autorise le mot de passe : <code>PasswordAuthentication yes</code> dans <code>/etc/ssh/sshd_config</code>, puis <code>sudo systemctl restart ssh</code>. Sans SSH, l'appli marche quand même, juste sans les logs en direct.</p>
           <p><b>Dossier du serveur</b> — le chemin complet du dossier où se trouve <code>server.jar</code>. Pour le trouver : connecte-toi en SSH sur la machine du serveur, place-toi dans le dossier du serveur, puis tape <code>pwd</code> : le terminal affiche le chemin complet (exemple : <code>/home/leon/minecraft</code>). Copie ce chemin dans ce champ (tu peux aussi écrire <code>~/minecraft</code>). Ne mets pas de commande, juste le chemin. Vérifie que l'utilisateur SSH a bien le droit de lire les fichiers de ce dossier. Ce champ sert uniquement à lire les logs en direct.</p>
+        </div>
+      </details>
+      <details class="help-box" id="help-plugin" hidden>
+        <summary>❓ Aide — appairage par plugin (aucun mot de passe)</summary>
+        <div class="help-body">
+          <p><b>1.</b> Mets <code>mc-panel-connector.jar</code> (fourni avec MC Panel) dans le dossier <code>plugins/</code> de ton serveur Minecraft, puis <b>redémarre le serveur</b>.</p>
+          <p><b>2.</b> Ouvre le port du plugin (25576 par défaut) : <code>sudo ufw allow 25576/tcp</code>, et aussi dans le pare-feu de ton hébergeur si tu es sur un VPS.</p>
+          <p><b>3.</b> Dans <code>plugins/McPanelConnector/config.yml</code>, mets <code>public-host: "TON_IP_PUBLIQUE"</code> (ex : <code>public-host: "62.220.136.19"</code>) pour que le code d’appairage contienne la bonne adresse, puis redémarre le serveur. Pour trouver l’IP publique : <code>curl ifconfig.me</code> sur la machine du serveur.</p>
+          <p><b>4.</b> Dans le jeu (ou la console du serveur), tape <code>/code</code> — réservé aux opérateurs. Un code à 6 caractères s’affiche (valable 5 min, 1 usage).</p>
+          <p><b>5.</b> Recopie ce code dans le champ ci-dessus et clique <b>Se connecter</b> : l’appli récupère seule l’adresse, le port et la clé API auprès du serveur d’appairage. <b>Aucun mot de passe</b> n’est demandé ni transmis, et les données passent ensuite directement entre ton PC et ton serveur.</p>
+          <p><b>Note :</b> <code>/newcode</code> régénère la clé API et déconnecte les applis déjà appairées (normal, en cas de doute).</p>
         </div>
       </details>
     </div>

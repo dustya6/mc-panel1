@@ -106,6 +106,8 @@ const serversFormSlot = document.getElementById('servers-form-slot');
 const setupChoiceEl = document.getElementById('setup-choice');
 const btnTypeAternos = document.getElementById('btn-type-aternos');
 const btnTypeVps = document.getElementById('btn-type-vps');
+const btnTypePlugin = document.getElementById('btn-type-plugin');
+const pluginFieldsEl = document.getElementById('plugin-fields');
 const btnSetupBack = document.getElementById('btn-setup-back');
 const vpsFieldsEl = document.getElementById('vps-fields');
 const hostLabelEl = document.getElementById('host-label');
@@ -113,6 +115,7 @@ const hostInfoEl = document.getElementById('host-info');
 const fHostInput = document.getElementById('f-host');
 const consoleNoRconEl = document.getElementById('console-norcon');
 let setupType = null;
+let pendingPairKey = '';
 let lastStatus = null;
 
 let currentServer = null;
@@ -222,9 +225,35 @@ function field(id) {
   return document.getElementById(id).value.trim();
 }
 
+function isPlug(s) { return Boolean(s && (s.type === 'plugin' || s.hasApiKey)); }
+async function pluginApi(path, method, body) {
+  const r = await window.api.pluginCall({ id: currentServer.id, path, method: method || 'GET', body });
+  if (!r || !r.ok) throw new Error((r && r.error) || 'plugin injoignable');
+  return r.data;
+}
+
 function formData() {
   const type = mode === 'app' ? ((currentServer && currentServer.type) || 'vps') : (setupType || 'vps');
   const rawHost = field('f-host');
+  if (type === 'plugin') {
+    return {
+      id: currentServer ? currentServer.id : undefined,
+      type,
+      name: field('f-name'),
+      host: rawHost,
+      queryPort: field('f-query-port') || '25565',
+      rconPort: '',
+      password: '',
+      pluginPort: field('f-plugin-port') || '25576',
+      code: field('f-code'),
+      apiKey: pendingPairKey || '',
+      sshPort: '',
+      sshUser: '',
+      sshPassword: '',
+      serverDir: '',
+      startCmd: '',
+    };
+  }
   if (type === 'aternos') {
     const parts = rawHost.split(':');
     return {
@@ -260,6 +289,43 @@ function formData() {
 async function doConnect() {
   const data = formData();
   testResultEl.className = '';
+  if (data.type === 'plugin') {
+    const code = String(data.code || '').trim().toUpperCase();
+    if (!/^[A-Z2-9]{6}$/.test(code)) {
+      testResultEl.className = 'err';
+      testResultEl.textContent = 'Entre le code à 6 caractères affiché par /code dans le jeu (ou la console du serveur).';
+      return;
+    }
+    testResultEl.textContent = 'Vérification du code d’appairage...';
+    const pair = await window.api.pairCode(code);
+    if (!pair || !pair.ok) {
+      testResultEl.className = 'err';
+      testResultEl.textContent = `Code refusé : ${(pair && pair.error) || 'inconnu, expiré ou déjà utilisé (valable 5 min — refais /code)'}`;
+      return;
+    }
+    pendingPairKey = pair.apiKey || '';
+    if (!field('f-name') && pair.name) document.getElementById('f-name').value = String(pair.name).replace(/[§&<>"]/g, '').slice(0, 40) || 'Mon serveur';
+    if (pair.host) document.getElementById('f-host').value = pair.host;
+    if (pair.port) document.getElementById('f-plugin-port').value = String(pair.port);
+    data.name = field('f-name');
+    data.host = field('f-host');
+    data.pluginPort = field('f-plugin-port') || '25576';
+    data.apiKey = pendingPairKey;
+    testResultEl.textContent = 'Code OK — connexion au plugin du serveur...';
+    const res = await window.api.testServer(data);
+    if (!res.ping) {
+      testResultEl.className = 'err';
+      testResultEl.textContent = `Plugin injoignable : ${res.error || 'ping impossible'} — vérifie que le serveur tourne et que le port ${data.pluginPort}/tcp est ouvert.`;
+      return;
+    }
+    testResultEl.className = 'ok';
+    testResultEl.textContent = `OK — ${res.ping.playersOnline}/${res.ping.playersMax} joueurs en ligne. Connexion...`;
+    const saved = await window.api.saveServer(data);
+    pendingPairKey = '';
+    formEl.reset();
+    await selectServer(saved);
+    return;
+  }
   if (!data.name || !data.host) {
     testResultEl.className = 'err';
     testResultEl.textContent = 'Remplis le nom et l\u2019adresse du serveur.';
@@ -719,7 +785,7 @@ async function refreshList() {
     btn.textContent = s.name + ' ';
     const tb = document.createElement('span');
     tb.className = 'type-badge';
-    tb.textContent = s.type === 'aternos' ? 'Aternos' : 'VPS';
+    tb.textContent = s.type === 'aternos' ? 'Aternos' : s.type === 'plugin' ? 'Plugin' : 'VPS';
     btn.appendChild(tb);
     btn.addEventListener('click', () => selectServer(s));
     const del = document.createElement('button');
@@ -754,7 +820,7 @@ async function refreshList() {
 // Événements des automatisations -> page Actualités (sans lire le .log à la main)
 let autoEventPoll = false;
 async function pollAutoEvents() {
-  if (!currentServer || autoEventPoll || !currentServer.sshUser) return;
+  if (!currentServer || autoEventPoll || (!currentServer.sshUser && !isPlug(currentServer))) return;
   autoEventPoll = true;
   try {
     const autos = await window.api.autoList(currentServer.id).catch(() => []);
@@ -837,6 +903,7 @@ async function loadStats() {
   renderStats(hist || []);
   applyStatsFilter();
   if (currentServer.sshUser) loadStatsLogs();
+  else if (isPlug(currentServer)) loadStatsPlugin();
 }
 function loadStatsLight() {
   if (!currentServer) return;
@@ -850,7 +917,7 @@ function renderStats(hist) {
   let rec = null;
   for (const p of hist) if (p.players != null && (!rec || p.players > rec.players)) rec = p;
   const sd = statsLogsData;
-  const needSsh = currentServer && currentServer.sshUser;
+  const needSsh = currentServer && (currentServer.sshUser || isPlug(currentServer));
   const cards = [];
   // 1) temps de fonctionnement (uptime)
   cards.push(statCard('st-uptime', 'Temps de fonctionnement', 'uptime fonctionnement actif depuis durée serveur en ligne marche', sd ? (sd.uptimeSec != null ? fmtDurMs(sd.uptimeSec * 1000) : '—') : '…', sd ? (sd.uptimeLine || 'session en cours (process java)') : (needSsh ? 'chargement…' : 'nécessite SSH (VPS)')));
@@ -951,18 +1018,94 @@ printf '==TOPKILL==\\n'; { grep -hE "${DEATH}" logs/latest.log 2>/dev/null; for 
   if (currentPage === 'stats') loadStatsLight();
 }
 
+// Statistiques en mode plugin : /api/stats + /api/events (pas de SSH)
+async function loadStatsPlugin() {
+  if (!currentServer || !isPlug(currentServer)) return;
+  if (statsLogsData && Date.now() - statsLogsCache < 60000) return;
+  statsLogsCache = Date.now();
+  try {
+    const st = await pluginApi('/api/stats');
+    const ev = await pluginApi('/api/events?n=5000');
+    const evs = (ev && ev.events || []).map((l) => String(l).match(/^(\d{10,13})\s+(JOIN|QUIT|DEATH)\s*(.*)$/)).filter(Boolean);
+    let joins = 0;
+    const joinsByPlayer = {};
+    const open = {};
+    const play = {};
+    let deaths = 0;
+    let newWeek = 0;
+    const weekAgo = Date.now() - 7 * 86400e3;
+    for (const m of evs) {
+      const ts = Number(m[1]);
+      const name = (m[3] || '').trim();
+      if (m[2] === 'JOIN' && name) {
+        joins++;
+        joinsByPlayer[name] = (joinsByPlayer[name] || 0) + 1;
+        open[name] = ts;
+        if (ts >= weekAgo) newWeek++;
+      } else if (m[2] === 'QUIT' && name && open[name] != null) {
+        play[name] = (play[name] || 0) + (ts - open[name]);
+        delete open[name];
+      } else if (m[2] === 'DEATH') {
+        deaths++;
+      }
+    }
+    for (const n of Object.keys(open)) play[n] = (play[n] || 0) + Math.max(0, Date.now() - open[n]);
+    const names = Object.keys(play);
+    const uniques = Object.keys(joinsByPlayer).length;
+    const total = names.reduce((s, n) => s + play[n], 0);
+    const revenants = names.filter((n) => (joinsByPlayer[n] || 0) >= 2).length;
+    const wb = Number(st.worldBytes) || 0;
+    statsLogsData = {
+      uptimeSec: st.uptimeSec != null ? Number(st.uptimeSec) : null,
+      uptimeLine: 'session en cours (plugin)',
+      mondeSize: wb >= 1073741824 ? (wb / 1073741824).toFixed(2) + ' Go' : Math.max(1, Math.round(wb / 1048576)) + ' Mo',
+      regions: Number(st.regions) || 0,
+      consoleCmds: Number(st.consoleCmds) || 0,
+      deaths: st.deaths != null ? Number(st.deaths) : deaths,
+      topKiller: st.topKiller ? `${st.topKiller} (${st.topKillerCount || 0}×)` : '',
+      total, joins, uniques,
+      revPct: uniques ? Math.round((revenants / uniques) * 100) : 0,
+      newWeek,
+    };
+    if (currentPage === 'stats') loadStatsLight();
+  } catch (err) {
+    if (window.api.logDebug) window.api.logDebug('stats plugin: ' + err.message);
+  }
+}
+
 let statsSearchTimer = null;
 function onStatsSearchInput() {
   applyStatsFilter();
   clearTimeout(statsSearchTimer);
   const q = statsSearchInput.value.trim();
-  if (q.length < 2 || !currentServer || !currentServer.sshUser) {
+  if (q.length < 2 || !currentServer || (!currentServer.sshUser && !isPlug(currentServer))) {
     statsSearchResults.innerHTML = '';
-    statsSearchStatus.textContent = q.length >= 2 && currentServer && !currentServer.sshUser ? 'Recherche joueur : nécessite SSH (VPS, pas Aternos gratuit). Le mot-clé filtre quand même les stats ci-dessous.' : '';
+    statsSearchStatus.textContent = q.length >= 2 && currentServer && !currentServer.sshUser && !isPlug(currentServer) ? 'Recherche joueur : nécessite SSH (VPS) ou le plugin. Le mot-clé filtre quand même les stats ci-dessous.' : '';
     return;
   }
   statsSearchStatus.textContent = 'Recherche du joueur dans les logs…';
   statsSearchTimer = setTimeout(async () => {
+    if (isPlug(currentServer)) {
+      try {
+        const r = await pluginApi('/api/search?q=' + encodeURIComponent(q));
+        const all = (r && r.names) || [];
+        const found = all.filter((n) => n.toLowerCase().includes(q.toLowerCase())).slice(0, 30);
+        statsSearchStatus.textContent = found.length
+          ? `${found.length} joueur(s) trouvé(s) — clique pour les actions (ban, op…):`
+          : 'Aucun joueur trouvé. (Le mot-clé filtre aussi les statistiques ci-dessous.)';
+        statsSearchResults.innerHTML = '';
+        for (const n of found) {
+          const li = document.createElement('li');
+          li.className = 'player-action';
+          li.textContent = n;
+          li.addEventListener('click', () => openModal(n));
+          statsSearchResults.appendChild(li);
+        }
+      } catch (err) {
+        statsSearchStatus.textContent = 'Recherche joueur indisponible : ' + err.message;
+      }
+      return;
+    }
     const dir = currentServer.serverDir || '~/minecraft';
     const cmd = `D=${dir}; cd "$D" 2>/dev/null; { grep -h "joined the game" logs/latest.log 2>/dev/null; zcat logs/*.gz 2>/dev/null | grep "joined the game"; } | sed -E 's/.*\\]: *([^ ]+) joined the game.*/\\1/' | sort -u`;
     const res = await window.api.sshExec(currentServer.id, cmd).catch(() => null);
@@ -1010,8 +1153,67 @@ function fmtSize(used, total) {
 
 let resLoading = false;
 
+// Ressources (CPU/RAM/disque) en mode plugin : /api/status fournit tout directement
+async function loadResourcesPlugin() {
+  if (resLoading) return;
+  resLoading = true;
+  try {
+    const st = await pluginApi('/api/status');
+    const cpu = Number(st.cpu);
+    const ramPct = st.ramMax > 0 ? (st.ramUsed / st.ramMax) * 100 : NaN;
+    const diskPct = st.diskTotal > 0 ? 100 * (1 - st.diskFree / st.diskTotal) : NaN;
+    setRes(resCpuFill, resCpuTxt, cpu, `${isNaN(cpu) ? '?' : Math.round(cpu) + '%'}`);
+    setRes(resRamFill, resRamTxt, ramPct, `${isNaN(ramPct) ? '?' : Math.round(ramPct) + '%'} (${fmtSize((st.ramUsed || 0) / 1048576, (st.ramMax || 0) / 1048576)})`);
+    setRes(resDiskFill, resDiskTxt, diskPct, `${isNaN(diskPct) ? '?' : Math.round(diskPct) + '%'} (${fmtSize((st.diskTotal - st.diskFree) / 1073741824, st.diskTotal / 1073741824)})`);
+    await checkAlert('disk', !isNaN(diskPct) && diskPct >= 90, `Disque presque plein : ${isNaN(diskPct) ? '?' : Math.round(diskPct)}%`);
+    await checkAlert('ram', !isNaN(ramPct) && ramPct >= 90, `RAM presque pleine : ${isNaN(ramPct) ? '?' : Math.round(ramPct)}%`);
+    await checkAlert('cpu', !isNaN(cpu) && cpu >= 95, `CPU très haut : ${isNaN(cpu) ? '?' : Math.round(cpu)}%`);
+    if (!isNaN(cpu) || !isNaN(ramPct) || !isNaN(diskPct)) {
+      window.api.addHistoryPoint(currentServer.id, {
+        ts: Date.now(),
+        cpu: isNaN(cpu) ? null : cpu,
+        ram: isNaN(ramPct) ? null : ramPct,
+        disk: isNaN(diskPct) ? null : diskPct,
+      }).catch(() => {});
+    }
+    resStatusEl.textContent = '';
+    // moyenne de temps de jeu par session depuis les événements JOIN/QUIT du plugin
+    const ev = await pluginApi('/api/events?n=2000').catch(() => null);
+    const resAvgEl = document.getElementById('stat-avg');
+    if (resAvgEl && ev && ev.events) {
+      const perPlayer = new Map();
+      const openMap = new Map();
+      let sessions = 0;
+      for (const l of ev.events) {
+        const m = String(l).match(/^(\d{10,13})\s+(JOIN|QUIT)\s+(\S+)/);
+        if (!m) continue;
+        const ts = Number(m[1]);
+        if (m[2] === 'JOIN') {
+          sessions++;
+          if (!perPlayer.has(m[3])) perPlayer.set(m[3], 0);
+          if (!openMap.has(m[3])) openMap.set(m[3], ts);
+        } else {
+          const o = openMap.get(m[3]);
+          if (o != null) {
+            perPlayer.set(m[3], perPlayer.get(m[3]) + (ts - o) / 1000);
+            openMap.delete(m[3]);
+          }
+        }
+      }
+      for (const [name, openTs] of openMap) perPlayer.set(name, (perPlayer.get(name) || 0) + Math.max(0, (Date.now() - openTs) / 1000));
+      let totalSec = 0;
+      for (const v of perPlayer.values()) totalSec += v;
+      resAvgEl.textContent = (perPlayer.size > 0 && sessions > 0) ? `${fmtDur(totalSec / sessions)} · ${sessions} sessions, ${perPlayer.size} joueurs` : '—';
+    }
+  } catch (err) {
+    resStatusEl.textContent = `Plugin : ${err.message}`;
+  }
+  resLoading = false;
+}
+
 async function loadResources() {
   if (!currentServer || resLoading) return;
+  if (isPlug(currentServer)) { await loadResourcesPlugin(); return; }
   if (!currentServer.sshUser) {
     resStatusEl.textContent = 'SSH non configuré (voir Mes serveurs)';
     return;
@@ -1124,19 +1326,23 @@ async function selectServer(s) {
   document.getElementById('f-ssh-user').value = s.sshUser || '';
   document.getElementById('f-server-dir').value = s.serverDir || '~/minecraft';
   document.getElementById('f-start-cmd').value = s.startCmd || '';
+  const fpp = document.getElementById('f-plugin-port');
+  if (fpp) fpp.value = s.pluginPort || 25576;
   applyFormType(s.type || 'vps');
-  const noRcon = (s.type === 'aternos') || !s.hasPassword;
+  const plug = isPlug(s);
+  const noRcon = (s.type === 'aternos') || (!s.hasPassword && !plug);
   consoleForm.hidden = noRcon;
   if (consoleNoRconEl) consoleNoRconEl.hidden = !noRcon;
   const hasRcon = !noRcon;
   const hasSsh = Boolean(s.sshUser);
+  const hasPlug = plug;
   const navConsole = document.getElementById('nav-console');
   if (navConsole) {
     navConsole.hidden = !(hasRcon || hasSsh);
     if (navConsole.hidden && currentPage === 'console') showPage('overview');
   }
   const statAvgCell = document.getElementById('stat-avg-cell');
-  if (statAvgCell) statAvgCell.hidden = !hasSsh;
+  if (statAvgCell) statAvgCell.hidden = !(hasSsh || hasPlug);
   const cardQuick = document.getElementById('card-quick');
   if (cardQuick) cardQuick.hidden = !hasRcon;
   const cardWl = document.getElementById('card-whitelist');
@@ -1145,21 +1351,21 @@ async function selectServer(s) {
   const plLimited = document.getElementById('players-limited');
   if (cardWl) cardWl.hidden = !hasRcon;
   if (cardBans) cardBans.hidden = !hasRcon;
-  if (cardSearch) cardSearch.hidden = !hasSsh;
+  if (cardSearch) cardSearch.hidden = !(hasSsh || hasPlug);
   if (plLimited) plLimited.hidden = hasRcon;
   const resCard = document.getElementById('res-card');
-  if (resCard) resCard.hidden = !hasSsh;
+  if (resCard) resCard.hidden = !(hasSsh || hasPlug);
   document.querySelectorAll('.metric-btn').forEach((b) => {
-    if (['cpu', 'ram', 'disk'].includes(b.dataset.metric)) b.hidden = !hasSsh;
+    if (['cpu', 'ram', 'disk'].includes(b.dataset.metric)) b.hidden = !(hasSsh || hasPlug);
   });
   const navServer = document.getElementById('nav-server');
   if (navServer) {
-    navServer.hidden = !hasSsh;
+    navServer.hidden = !(hasSsh || hasPlug);
     if (navServer.hidden && currentPage === 'server') showPage('overview');
   }
   const navAuto = document.getElementById('nav-auto');
   if (navAuto) {
-    navAuto.hidden = !hasSsh;
+    navAuto.hidden = !(hasSsh || hasPlug);
     if (navAuto.hidden && currentPage === 'automations') showPage('overview');
   }
   srvRunning = false;
@@ -1178,7 +1384,7 @@ async function selectServer(s) {
   clearInterval(statusTimer);
   statusTimer = setInterval(loadStatus, refreshSec * 1000);
   if (window.api.logDebug) window.api.logDebug(`selectServer id=${s.id} sshUser=${s.sshUser || '(vide)'}`);
-  if (s.sshUser) {
+  if (s.sshUser || isPlug(s)) {
     const r = await window.api.startLogs(s.id);
     if (window.api.logDebug) window.api.logDebug(`startLogs -> ${JSON.stringify(r)}`);
   } else {
@@ -1193,7 +1399,7 @@ formEl.addEventListener('submit', async (e) => {
     return;
   }
   const data = formData();
-  if (data.type !== 'aternos' && !data.password && !(currentServer && currentServer.hasPassword)) {
+  if (data.type !== 'aternos' && data.type !== 'plugin' && !data.password && !(currentServer && currentServer.hasPassword)) {
     testResultEl.className = 'err';
     testResultEl.textContent = "Mets le mot de passe RCON avant d'enregistrer, sinon la console ne marchera pas.";
     return;
@@ -1334,7 +1540,67 @@ async function runCmd(cmd) {
 
 async function refreshPlayers() {
   if (!currentServer) return;
-  const canRcon = currentServer.type !== 'aternos' && currentServer.hasPassword;
+  const canRcon = currentServer.type !== 'aternos' && (currentServer.hasPassword || isPlug(currentServer));
+  if (canRcon && isPlug(currentServer)) {
+    try {
+      const r = await pluginApi('/api/players');
+      const plist = (r && r.players) || [];
+      playersOnlineEl.innerHTML = '';
+      if (!plist.length) playersOnlineEl.innerHTML = '<li class="muted">Aucun joueur en ligne</li>';
+      for (const p of plist) {
+        const li = document.createElement('li');
+        li.className = 'player-action';
+        li.textContent = p.name + (p.op ? ' ★' : '');
+        li.title = 'Actions (kick, ban, op...)';
+        li.addEventListener('click', () => openModal(p.name));
+        playersOnlineEl.appendChild(li);
+      }
+      const wl = plist.filter((p) => p.whitelisted).map((p) => p.name);
+      whitelistStatusEl.textContent = wl.length ? '' : 'ajoute un pseudo ci-dessous (whitelist add)';
+      whitelistListEl.innerHTML = '';
+      if (!wl.length) whitelistListEl.innerHTML = '<li class="muted">Aucun joueur en ligne n’est whitelafé</li>';
+      for (const n of wl) {
+        const li = document.createElement('li');
+        li.className = 'player-action';
+        li.textContent = `${n} ✕`;
+        li.title = 'Retirer de la whitelist';
+        li.addEventListener('click', async () => {
+          try { await runCmd(`whitelist remove ${n}`); } catch (err) { whitelistStatusEl.textContent = `Erreur : ${err.message}`; }
+          await refreshPlayers();
+        });
+        whitelistListEl.appendChild(li);
+      }
+      const bans = await pluginApi('/api/bans').catch(() => ({ bans: [] }));
+      banListEl.innerHTML = '';
+      banStatusEl.textContent = '';
+      const bnames = (bans.bans || []).map((b) => b.name);
+      if (!bnames.length) banListEl.innerHTML = '<li class="muted">Aucun joueur banni</li>';
+      for (const bn of bnames) {
+        const li = document.createElement('li');
+        li.className = 'player-action';
+        li.textContent = bn;
+        li.title = 'Cliquer pour débannir';
+        li.addEventListener('click', async () => {
+          let msg;
+          try {
+            await runCmd(`unban ${bn}`);
+            addConsoleLine(`> unban ${bn}`, 'cmd');
+            msg = `${bn} débanni`;
+          } catch (err) {
+            msg = `Erreur : ${err.message}`;
+          }
+          await refreshPlayers();
+          banStatusEl.textContent = msg;
+        });
+        banListEl.appendChild(li);
+      }
+      searchStatus.textContent = 'Recherche : via le plugin (usercache + logs du serveur).';
+      searchResults.innerHTML = '';
+    } catch (err) {
+      playersOnlineEl.innerHTML = `<li class="muted error">${err.message}</li>`;
+    }
+    return;
+  }
   if (!canRcon) {
     playersOnlineEl.innerHTML = '';
     const sample = (lastStatus && lastStatus.ping && lastStatus.ping.playersSample) || [];
@@ -1457,7 +1723,8 @@ function setProfileCells(cells) {
 async function loadPlayerProfile(name) {
   if (!modalProfileEl) return;
   const hasSsh = Boolean(currentServer && currentServer.sshUser);
-  const hasRcon = Boolean(currentServer && currentServer.type !== 'aternos' && currentServer.hasPassword);
+  const hasPlug = isPlug(currentServer);
+  const hasRcon = Boolean(currentServer && currentServer.type !== 'aternos' && (currentServer.hasPassword || hasPlug));
   if (!hasSsh && !hasRcon) {
     setProfileCells([{ label: 'Profil', full: true, value: 'Profil détaillé : nécessite SSH et/ou RCON (non dispo sur Aternos gratuit).' }]);
     return;
@@ -1502,14 +1769,52 @@ async function loadPlayerProfile(name) {
     } catch (err) {
       cells.push({ label: 'Logs', full: true, value: err.message });
     }
+  } else if (hasPlug) {
+    try {
+      const ev = await pluginApi('/api/events?n=5000');
+      const lines = (ev && ev.events) || [];
+      let total = 0;
+      let lastJoin = null;
+      let openTs = null;
+      for (const l of lines) {
+        const m = String(l).match(/^(\d{10,13})\s+(JOIN|QUIT)\s+(\S+)(.*)$/);
+        if (!m || m[3] !== name) continue;
+        const ts = Number(m[1]);
+        if (m[2] === 'JOIN') { if (openTs == null) openTs = ts; lastJoin = ts; }
+        else if (openTs != null) { total += (ts - openTs) / 1000; openTs = null; }
+      }
+      if (openTs != null) total += (Date.now() - openTs) / 1000;
+      cells.push({ label: 'Temps de jeu total', value: `${fmtDur(total)} (depuis le démarrage du plugin)` });
+      if (lastJoin) {
+        const d = new Date(lastJoin);
+        const p = (n) => String(n).padStart(2, '0');
+        cells.push({ label: 'Dernière connexion', value: `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}h${p(d.getMinutes())}` });
+      } else {
+        cells.push({ label: 'Dernière connexion', value: 'jamais (depuis le démarrage du plugin)' });
+      }
+    } catch (err) {
+      cells.push({ label: 'Logs', full: true, value: err.message });
+    }
   }
   if (hasRcon) {
     try {
-      const bans = parseNames(await runCmd('banlist players'));
-      const wl = parseNames(await runCmd('whitelist list'));
+      let bans = [];
+      let wl = [];
+      let online = false;
+      if (hasPlug) {
+        const b = await pluginApi('/api/bans').catch(() => null);
+        bans = ((b && b.bans) || []).map((x) => x.name);
+        const pl = await pluginApi('/api/players').catch(() => null);
+        const players = (pl && pl.players) || [];
+        online = players.some((x) => x.name === name);
+        wl = players.filter((x) => x.whitelisted).map((x) => x.name);
+      } else {
+        bans = parseNames(await runCmd('banlist players'));
+        wl = parseNames(await runCmd('whitelist list'));
+      }
       const badges = [];
-      const sample = (lastStatus && lastStatus.ping && lastStatus.ping.playersSample) || [];
-      if (sample.map((x) => String(x).replace(/^\*+/, '').trim()).includes(name)) badges.push({ text: 'En ligne', cls: 'online' });
+      const sample = hasPlug ? [] : ((lastStatus && lastStatus.ping && lastStatus.ping.playersSample) || []);
+      if (online || sample.map((x) => String(x).replace(/^\*+/, '').trim()).includes(name)) badges.push({ text: 'En ligne', cls: 'online' });
       if (bans.includes(name)) badges.push({ text: 'Banni', cls: 'offline' });
       if (wl.includes(name)) badges.push({ text: 'Whitelist', cls: 'info' });
       cells.push(badges.length ? { label: 'Statut', full: true, badges } : { label: 'Statut', full: true, value: 'pas banni' });
@@ -1639,6 +1944,26 @@ searchForm.addEventListener('submit', async (e) => {
   if (!q) return;
   searchStatus.textContent = 'Recherche dans les logs du serveur...';
   searchResults.innerHTML = '';
+  if (isPlug(currentServer)) {
+    try {
+      const r = await pluginApi('/api/search?q=' + encodeURIComponent(q));
+      const all = (r && r.names) || [];
+      const found = all.filter((n) => n.toLowerCase().includes(q));
+      searchStatus.textContent = `${found.length} joueur(s) trouvé(s) sur ${all.length} au total`;
+      if (!found.length) searchResults.innerHTML = '<li class="muted">Aucun résultat</li>';
+      for (const n of found) {
+        const li = document.createElement('li');
+        li.className = 'player-action';
+        li.textContent = n;
+        li.title = 'Actions (ban, op, whitelist...)';
+        li.addEventListener('click', () => openModal(n));
+        searchResults.appendChild(li);
+      }
+    } catch (err) {
+      searchStatus.textContent = `Erreur : ${err.message}`;
+    }
+    return;
+  }
   const dir = currentServer.serverDir || '~/minecraft';
   const cmd = `D=${dir}; cd "$D" 2>/dev/null; { grep -h "joined the game" logs/latest.log 2>/dev/null; zcat logs/*.gz 2>/dev/null | grep "joined the game"; } | sed -E 's/.*\\]: *([^ ]+) joined the game.*/\\1/' | sort -u`;
   const res = await window.api.sshExec(currentServer.id, cmd);
@@ -1662,20 +1987,36 @@ searchForm.addEventListener('submit', async (e) => {
 
 function applyFormType(t) {
   const aternos = t === 'aternos';
-  if (vpsFieldsEl) vpsFieldsEl.hidden = aternos;
+  const plugin = t === 'plugin';
+  if (vpsFieldsEl) vpsFieldsEl.hidden = aternos || plugin;
+  if (pluginFieldsEl) pluginFieldsEl.hidden = !plugin;
   if (hostLabelEl) hostLabelEl.textContent = aternos ? 'Adresse Aternos' : 'Adresse IP';
   if (hostInfoEl) {
     hostInfoEl.dataset.tip = aternos
-      ? 'Adresse compl\u00e8te affich\u00e9e sur ton panel Aternos : xxx.aternos.me:PORT (ex : abc.aternos.me:12345). Le port change \u00e0 chaque d\u00e9marrage du serveur : mets-le \u00e0 jour dans Mes serveurs.'
-      : 'IP publique de la machine qui h\u00e9berge le serveur. Pour la trouver, sur le serveur tape : curl ifconfig.me (IP publique) ou hostname -I (IP locale si m\u00eame r\u00e9seau).';
+      ? 'Adresse complète affichée sur ton panel Aternos : xxx.aternos.me:PORT (ex : abc.aternos.me:12345). Le port change à chaque démarrage du serveur : mets-le à jour dans Mes serveurs.'
+      : plugin
+        ? 'IP publique du serveur — remplie automatiquement après le code d’appairage (champ public-host dans plugins/McPanelConnector/config.yml).'
+        : 'IP publique de la machine qui héberge le serveur. Pour la trouver, sur le serveur tape : curl ifconfig.me (IP publique) ou hostname -I (IP locale si même réseau).';
   }
   if (fHostInput) fHostInput.placeholder = aternos ? 'xxx.aternos.me:PORT' : '';
   const h2 = formCard.querySelector('h2');
-  if (h2) h2.textContent = aternos ? 'Ajouter un serveur Aternos' : 'Ajouter / modifier un serveur';
-  const hb = formCard.querySelector('.help-box');
-  if (hb) hb.hidden = aternos;
+  if (h2) h2.textContent = aternos ? 'Ajouter un serveur Aternos' : plugin ? 'Appairer avec le plugin MC-Panel' : 'Ajouter / modifier un serveur';
+  const hb = formCard.querySelector('.help-box:not(#help-plugin)');
+  if (hb) hb.hidden = aternos || plugin;
+  const hp = document.getElementById('help-plugin');
+  if (hp) hp.hidden = !plugin;
+  const codeLabel = document.getElementById('f-code-label');
+  if (codeLabel) codeLabel.hidden = plugin && mode === 'app' && Boolean(currentServer && isPlug(currentServer));
 }
 
+if (btnTypePlugin) btnTypePlugin.addEventListener('click', () => {
+  setupType = 'plugin';
+  applyFormType('plugin');
+  setupChoiceEl.hidden = true;
+  setupFormSlot.hidden = false;
+  const fc = document.getElementById('f-code');
+  if (fc) fc.focus();
+});
 btnTypeAternos.addEventListener('click', () => {
   setupType = 'aternos';
   applyFormType('aternos');
@@ -1705,14 +2046,34 @@ let srvRunning = false;
 
 function updateSrvButtons() {
   if (!btnSrvStart) return;
-  const hasStartCmd = Boolean(currentServer && currentServer.startCmd);
+  const plug = isPlug(currentServer);
+  const hasStartCmd = Boolean(currentServer && currentServer.startCmd) && !plug;
   btnSrvStart.disabled = srvRunning || !hasStartCmd;
+  if (plug) btnSrvStart.title = 'En mode plugin, démarre le serveur toi-même : le plugin tourne quand le serveur tourne.';
   btnSrvStop.disabled = !srvRunning;
   btnSrvRestart.disabled = !srvRunning;
 }
 
 async function loadServerCtl() {
-  if (!currentServer || !currentServer.sshUser) return;
+  if (!currentServer) return;
+  if (isPlug(currentServer)) {
+    try {
+      const st = await pluginApi('/api/status');
+      srvRunning = true;
+      if (srvDirEl) srvDirEl.textContent = `Plugin MC-Panel sur le port ${currentServer.pluginPort || 25576}`;
+      if (srvStateEl) srvStateEl.textContent = 'Serveur en ligne (vu par le plugin).';
+      if (srvPidEl) srvPidEl.textContent = 'PID : — (géré par le serveur)';
+      if (srvUptimeEl) srvUptimeEl.textContent = `Uptime : ${fmtUptime(Number(st.uptimeSec) || 0)}`;
+    } catch (err) {
+      srvRunning = false;
+      if (srvStateEl) srvStateEl.textContent = `Hors ligne / plugin injoignable : ${err.message}`;
+      if (srvPidEl) srvPidEl.textContent = 'PID : —';
+      if (srvUptimeEl) srvUptimeEl.textContent = 'Uptime : —';
+    }
+    updateSrvButtons();
+    return;
+  }
+  if (!currentServer.sshUser) return;
   if (srvDirEl) srvDirEl.textContent = `Dossier : ${currentServer.serverDir || '—'}`;
   const cmd = "p=$(pgrep -f 'java.*\\.jar' | head -1); if [ -z \"$p\" ]; then p=$(pgrep -f 'server\\.jar' | head -1); fi; if [ -n \"$p\" ]; then echo \"PID=$p\"; ps -o etimes= -p \"$p\" | tr -d ' '; else echo STOPPED; fi";
   let res;
@@ -1744,6 +2105,11 @@ async function loadServerCtl() {
 }
 
 async function srvStop() {
+  if (isPlug(currentServer)) {
+    await pluginApi('/api/control', 'POST', { action: 'stop' });
+    addConsoleLine('> stop (via plugin)', 'cmd');
+    return;
+  }
   const hasRcon = currentServer.type !== 'aternos' && currentServer.hasPassword;
   if (hasRcon) {
     const out = await runCmd('stop');
@@ -1755,6 +2121,10 @@ async function srvStop() {
 }
 
 async function srvStart() {
+  if (isPlug(currentServer)) {
+    if (srvCtlStatus) srvCtlStatus.textContent = 'En mode plugin, démarre le serveur toi-même (le plugin tourne avec le serveur).';
+    return;
+  }
   if (!currentServer.startCmd) {
     if (srvCtlStatus) srvCtlStatus.textContent = 'Mets la « commande de démarrage » dans Mes serveurs (section SSH) pour activer ce bouton.';
     return;
@@ -1828,7 +2198,7 @@ async function renderQuickCmds() {
     b.title = q.cmd;
     b.addEventListener('click', async () => {
       if (!currentServer) return;
-      const canRcon = currentServer.type !== 'aternos' && currentServer.hasPassword;
+      const canRcon = currentServer.type !== 'aternos' && (currentServer.hasPassword || isPlug(currentServer));
       if (!canRcon) {
         addConsoleLine('Pas de RCON sur ce serveur (Aternos gratuit) — commande non envoyée.', 'err', false);
         return;
@@ -2066,18 +2436,18 @@ function renderPluginRow(pl, version) {
   const status = document.createElement('div');
   status.className = 'plug-status';
   if (pl.install) {
-    const hasSsh = Boolean(currentServer && currentServer.sshUser);
+    const canInstall = Boolean(currentServer && (currentServer.sshUser || isPlug(currentServer)));
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'plug-btn' + (hasSsh ? ' primary' : '');
-    b.textContent = hasSsh ? `Installer sur le serveur (v${pl.install.version})` : 'Télécharger le .jar';
+    b.className = 'plug-btn' + (canInstall ? ' primary' : '');
+    b.textContent = canInstall ? `Installer sur le serveur (v${pl.install.version})` : 'Télécharger le .jar';
     b.addEventListener('click', async (e) => {
       e.stopPropagation();
       b.disabled = true;
       status.className = 'plug-status';
-      status.textContent = hasSsh ? 'Installation dans plugins/...' : 'Téléchargement...';
+      status.textContent = canInstall ? 'Installation dans plugins/...' : 'Téléchargement...';
       try {
-        if (hasSsh) {
+        if (canInstall) {
           const r = await window.api.pluginsInstall({ id: currentServer.id, url: pl.install.url, fileName: pl.install.fileName });
           if (r.ok) {
             status.className = 'plug-status ok';

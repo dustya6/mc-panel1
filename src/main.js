@@ -10,7 +10,7 @@ const { Client } = require('ssh2');
 
 let mainWindow = null;
 const logStreams = new Map();
-const BUILD = 'ui-v16';
+const BUILD = 'plugin-v1';
 
 // ---- Licence (niveau 2 : activation en ligne sur NOTRE serveur) ----
 // REMPLACE par l'URL HTTPS de ton serveur de licences avant la vraie vente
@@ -20,7 +20,7 @@ const LICENSE_API = 'http://62.220.136.19:8787';
 const BUY_URL = 'https://ton-domaine.ch/mcpanel-7f3k/';
 const LICENSE_GRACE_MS = 7 * 24 * 3600 * 1000; // 7 jours de grâce hors ligne
 // Canaux autorisés SANS licence active (le reste est bloqué côté main)
-const LICENSE_PUBLIC_CHANNELS = new Set(['app:build', 'debug:log', 'settings:get', 'settings:set', 'license:status', 'license:activate']);
+const LICENSE_PUBLIC_CHANNELS = new Set(['app:build', 'debug:log', 'settings:get', 'settings:set', 'license:status', 'license:activate', 'pair:code']);
 
 function licenseFile() { return path.join(app.getPath('userData'), 'license.json'); }
 function loadLicense() {
@@ -205,7 +205,9 @@ function publicServer(server) {
     hasSshPassword: Boolean(server.encryptedSshPassword),
     hasSshKey: Boolean(server.sshKey),
     startCmd: server.startCmd || '',
-    type: server.type === 'aternos' ? 'aternos' : 'vps',
+    pluginPort: Number(server.pluginPort) || 25576,
+    hasApiKey: Boolean(server.encryptedApiKey),
+    type: server.type === 'aternos' ? 'aternos' : server.type === 'plugin' ? 'plugin' : 'vps',
   };
 }
 
@@ -277,12 +279,146 @@ async function probe({ host, queryPort, rconPort, password, type }) {
   return result;
 }
 
+
+// ---------- Mode plugin (McPanelConnector) : aucun mot de passe, appairage par /code ----------
+function isPluginServer(s) { return Boolean(s && (s.type === 'plugin' || s.encryptedApiKey)); }
+function pluginBase(s) { return `http://${s.host}:${Number(s.pluginPort) || 25576}`; }
+async function pluginReq(server, method, apiPath, body, timeoutMs = 10000) {
+  const apiKey = server.apiKey || decrypt(server.encryptedApiKey);
+  if (!apiKey) throw new Error('Clé API du plugin manquante — refais /code dans le jeu.');
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const r = await fetch(pluginBase(server) + apiPath, {
+      method: method || 'GET',
+      headers: { 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: ctrl.signal,
+    });
+    let data = null;
+    try { data = await r.json(); } catch { data = { ok: false, error: 'réponse non JSON (HTTP ' + r.status + ')' }; }
+    if (r.status === 401) throw new Error('Clé API invalide — refais /code dans le jeu puis réappaire depuis Mes serveurs.');
+    if (!r.ok && !(data && data.ok)) throw new Error(String((data && data.error) || ('HTTP ' + r.status)));
+    return data;
+  } catch (err) {
+    if (err && err.name === 'AbortError') throw new Error('Le plugin ne répond pas (timeout) — serveur éteint ou port ' + (Number(server.pluginPort) || 25576) + ' fermé ?');
+    throw err;
+  } finally { clearTimeout(t); }
+}
+// sonde un serveur en mode plugin (input peut contenir apiKey en clair, ex après appairage)
+async function pluginProbe(input) {
+  const srv = {
+    host: input.host,
+    pluginPort: Number(input.pluginPort) || 25576,
+    apiKey: input.apiKey || '',
+    encryptedApiKey: input.encryptedApiKey || null,
+  };
+  const result = { ping: null, list: null, tps: null, error: null, plugin: null };
+  const t0 = Date.now();
+  let st;
+  try {
+    st = await pluginReq(srv, 'GET', '/api/status', undefined, 8000);
+  } catch (err) {
+    result.error = 'Plugin injoignable : ' + err.message;
+    try {
+      const tcpOk = await tcpCheck(srv.host, Number(input.queryPort) || 25565);
+      if (!tcpOk) result.error = 'Serveur éteint (port du jeu fermé) — le plugin ne répond que quand le serveur tourne.';
+    } catch { }
+    return result;
+  }
+  const latency = Date.now() - t0;
+  const list = Array.isArray(st.list) ? st.list : [];
+  result.plugin = {
+    online: st.online !== false,
+    cpu: st.cpu, ramUsed: st.ramUsed, ramMax: st.ramMax,
+    diskFree: st.diskFree, diskTotal: st.diskTotal,
+    uptimeSec: st.uptimeSec, mspt: st.mspt,
+  };
+  result.ping = {
+    offline: false,
+    version: st.version,
+    playersOnline: st.players,
+    playersMax: st.maxPlayers,
+    playersSample: list.map((p) => p.name),
+    motd: st.motd || '',
+    latency,
+  };
+  result.tps = typeof st.tps === 'number' ? st.tps : null;
+  result.list = list.map((p) => p.name).join(', ');
+  return result;
+}
+// met en forme une ligne du tampon de logs du plugin : "<ms> message" -> "[HH:MM:SS] message"
+function fmtPluginLogLine(l) {
+  const m = String(l).match(/^(\d{10,13})\s+(.*)$/);
+  if (!m) return String(l);
+  const d = new Date(Number(m[1]));
+  const p = (n) => String(n).padStart(2, '0');
+  return `[${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}] ${m[2]}`;
+}
+// compile un automatisation (blocs) -> définition plugin {id,name,enabled,tasks:[...]}
+function compilePluginAuto(auto) {
+  const id = String((auto && auto.id) || '');
+  if (!validAutoId(id)) throw new Error('id d’automatisation invalide');
+  const tr = (auto && auto.trigger) || {};
+  const p = tr.params || {};
+  let sched = null;
+  switch (tr.kind) {
+    case 'tr_every_min': sched = { everySec: Math.max(60, Math.min(86400, (Number(p.n) || 5) * 60)) }; break;
+    case 'tr_every_hour': sched = { everySec: Math.max(3600, Math.min(604800, (Number(p.n) || 1) * 3600)) }; break;
+    case 'tr_daily': case 'tr_weekday': sched = { daily: String(p.time || '03:00') }; break;
+    default:
+      throw new Error('Déclencheur « ' + (tr.label || tr.kind || '?') + ' » non supporté en mode plugin — utilise « Toutes les X minutes/heures » ou « Tous les jours à HH:MM ».');
+  }
+  const tasks = [];
+  const ignored = [];
+  for (const b of (auto.blocks || [])) {
+    const bp = b.params || {};
+    let t = null;
+    switch (b.kind) {
+      case 'a_cmd': t = { type: 'command', cmd: String(bp.cmd || '') }; break;
+      case 'a_save': t = { type: 'command', cmd: 'save-all' }; break;
+      case 'a_mnt_on': t = { type: 'command', cmd: 'whitelist on' }; break;
+      case 'a_mnt_off': t = { type: 'command', cmd: 'whitelist off' }; break;
+      case 'a_backup': t = { type: 'backup' }; break;
+      case 'a_stop': case 'a_restart': t = { type: 'restart' }; break;
+      default: ignored.push(b.label || b.kind); continue;
+    }
+    if (t.type === 'command' && !t.cmd) { ignored.push(b.label || b.kind); continue; }
+    Object.assign(t, sched);
+    tasks.push(t);
+  }
+  if (!tasks.length) throw new Error('Aucune action supportée en mode plugin (commandes, save-all, sauvegarde complète, arrêt/redémarrage).');
+  return { id, name: (auto && auto.name) || id, enabled: !auto || auto.enabled !== false, tasks, ignored };
+}
+
 function stopLogStream(id) {
   const s = logStreams.get(id);
   if (!s) return;
+  try { if (s.poll) clearInterval(s.poll); } catch { }
   try { s.stream.destroy(); } catch { }
   try { s.client.end(); } catch { }
   logStreams.delete(id);
+}
+
+// logs en direct via le plugin : poll /api/logs toutes les 2 s
+function startPluginLogStream(server) {
+  stopLogStream(server.id);
+  let seen = -1;
+  const poll = setInterval(async () => {
+    try {
+      const r = await pluginReq(server, 'GET', '/api/logs?n=800', undefined, 8000);
+      const lines = (r && r.lines) || [];
+      if (seen < 0 || lines.length < seen) seen = Math.max(0, lines.length - 400);
+      const fresh = lines.slice(seen);
+      seen = lines.length;
+      for (const l of fresh) {
+        if (mainWindow) mainWindow.webContents.send('server:logs', { id: server.id, line: fmtPluginLogLine(l) });
+      }
+    } catch (err) {
+      if (mainWindow) mainWindow.webContents.send('server:logs', { id: server.id, error: err.message });
+    }
+  }, 2000);
+  logStreams.set(server.id, { poll });
 }
 
 function startLogStream(server) {
@@ -948,7 +1084,9 @@ app.whenReady().then(async () => {
       sshKey: input.sshKey || (existing ? existing.sshKey : ''),
       serverDir: cleanDir(input.serverDir),
       startCmd: input.startCmd || (existing ? existing.startCmd : ''),
-      type: input.type === 'aternos' ? 'aternos' : 'vps',
+      pluginPort: Number(input.pluginPort) || 25576,
+      encryptedApiKey: encrypt(input.apiKey) || (existing ? existing.encryptedApiKey : null),
+      type: input.type === 'aternos' ? 'aternos' : input.type === 'plugin' ? 'plugin' : 'vps',
     };
     const index = servers.findIndex((s) => s.id === entry.id);
     if (index >= 0) servers[index] = entry;
@@ -963,19 +1101,39 @@ app.whenReady().then(async () => {
     return true;
   });
 
-  ipcMain.handle('server:test', (event, input) =>
-    probe({
+  ipcMain.handle('server:test', async (event, input) => {
+    if (input && input.type === 'plugin') {
+      const srv = { host: input.host, pluginPort: input.pluginPort, queryPort: input.queryPort, apiKey: input.apiKey || '', id: input.id };
+      if (!srv.apiKey && input.id) {
+        const existing = loadServers().find((x) => x.id === input.id);
+        if (existing) srv.encryptedApiKey = existing.encryptedApiKey;
+      }
+      return pluginProbe(srv);
+    }
+    return probe({
       host: input.host,
       queryPort: input.queryPort,
       rconPort: input.rconPort,
       password: input.password,
       type: input.type,
-    })
-  );
+    });
+  });
 
   ipcMain.handle('server:status', async (event, id) => {
     const server = loadServers().find((s) => s.id === id);
     if (!server) throw new Error('Serveur introuvable');
+    if (isPluginServer(server)) {
+      const result = await pluginProbe({ host: server.host, pluginPort: server.pluginPort, encryptedApiKey: server.encryptedApiKey, queryPort: server.queryPort });
+      if (result.ping) {
+        appendHistory(server.id, {
+          ts: Date.now(),
+          players: result.ping.playersOnline,
+          latency: result.ping.latency ?? null,
+          tps: result.tps,
+        });
+      }
+      return result;
+    }
     const result = await probe({
       host: server.host,
       queryPort: server.queryPort,
@@ -1009,6 +1167,10 @@ app.whenReady().then(async () => {
   ipcMain.handle('server:logs:start', (event, id) => {
     const server = loadServers().find((s) => s.id === id);
     if (!server) throw new Error('Serveur introuvable');
+    if (isPluginServer(server)) {
+      startPluginLogStream(server);
+      return { started: true, plugin: true };
+    }
     if (!server.sshUser) return { started: false };
     startLogStream(server);
     return { started: true };
@@ -1022,6 +1184,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('server:ssh-exec', async (event, { id, command }) => {
     const server = loadServers().find((s) => s.id === id);
     if (!server) throw new Error('Serveur introuvable');
+    if (isPluginServer(server)) return { error: 'Pas de SSH en mode plugin — les logs sont dans la Console (via le plugin) et les stats dans Statistiques.' };
     if (!server.sshUser) return { error: 'SSH non configuré sur ce serveur' };
     if (typeof command !== 'string' || !command.trim()) return { error: 'commande vide' };
     debugLog('ssh-exec: ' + command.slice(0, 400));
@@ -1031,11 +1194,49 @@ app.whenReady().then(async () => {
   ipcMain.handle('server:command', async (event, { id, command }) => {
     const server = loadServers().find((s) => s.id === id);
     if (!server) throw new Error('Serveur introuvable');
+    if (isPluginServer(server)) {
+      if (typeof command !== 'string' || !command.trim() || command.length > 500) throw new Error('commande invalide');
+      await pluginReq(server, 'POST', '/api/command', { cmd: command.trim() });
+      return ''; // envoyée au serveur ; la sortie apparaît dans les logs (Console)
+    }
     const out = await runRcon(
       { host: server.host, port: server.rconPort, password: decrypt(server.encryptedPassword) },
       [command]
     );
     return out[command];
+  });
+
+  // Appairage /code -> récupère host+port+apiKey auprès du serveur de licence (canal public : utilisable avant activation)
+  ipcMain.handle('pair:code', async (event, codeRaw) => {
+    const code = String(codeRaw || '').trim().toUpperCase();
+    if (!/^[A-Z2-9]{6}$/.test(code)) return { ok: false, error: 'Le code fait 6 caractères (lettres/chiffres, sans 0/O/1/I).' };
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 10000);
+    try {
+      const r = await fetch(LICENSE_API + '/pair?code=' + encodeURIComponent(code), { signal: ctrl.signal });
+      const data = await r.json().catch(() => ({ ok: false, error: 'réponse invalide (HTTP ' + r.status + ')' }));
+      return data;
+    } catch (e) {
+      return { ok: false, error: 'Serveur d’appairage injoignable (' + LICENSE_API + ').' };
+    } finally { clearTimeout(t); }
+  });
+
+  // Appel générique à l'API du plugin d'un serveur (chemin /api/... strictement validé)
+  ipcMain.handle('server:plugin-call', async (event, args) => {
+    const server = loadServers().find((s) => s.id === args.id);
+    if (!server) return { ok: false, error: 'Serveur introuvable' };
+    if (!isPluginServer(server)) return { ok: false, error: 'Ce serveur n’est pas en mode plugin' };
+    const method = String((args && args.method) || 'GET').toUpperCase();
+    if (method !== 'GET' && method !== 'POST') return { ok: false, error: 'méthode invalide (GET|POST)' };
+    const p = String((args && args.path) || '');
+    if (p.includes('..') || !/^\/api\/[A-Za-z0-9\/_.-]*(\?[A-Za-z0-9\/_.&=%-]*)?$/.test(p)) return { ok: false, error: 'chemin /api/... invalide' };
+    try {
+      const body = args.body && typeof args.body === 'object' ? args.body : undefined;
+      const data = await pluginReq(server, method, p, body);
+      return { ok: true, data };
+    } catch (err) {
+      return { ok: false, error: String((err && err.message) || err) };
+    }
   });
 
   ipcMain.handle('plugins:search', async (event, args) => {
@@ -1060,6 +1261,18 @@ app.whenReady().then(async () => {
   ipcMain.handle('plugins:install', async (event, { id, url, fileName }) => {
     const server = loadServers().find((s) => s.id === id);
     if (!server) return { ok: false, error: 'Serveur introuvable' };
+    if (isPluginServer(server)) {
+      if (typeof url !== 'string' || !/^https:\/\//.test(url)) return { ok: false, error: 'URL de téléchargement invalide (https uniquement)' };
+      let file = safeFileName(fileName || 'plugin.jar');
+      if (!file.endsWith('.jar')) file += '.jar';
+      try {
+        const r = await pluginReq(server, 'POST', '/api/plugins/install', { url, fileName: file }, 90000);
+        if (!r || !r.ok) return { ok: false, error: String((r && r.error) || 'échec de l’installation') };
+        return { ok: true, out: 'OK', file };
+      } catch (err) {
+        return { ok: false, error: String((err && err.message) || err) };
+      }
+    }
     if (!server.sshUser) return { ok: false, error: 'Pas de SSH sur ce serveur (Aternos gratuit) — utilise « Télécharger le .jar » puis upload-le toi-même.' };
     if (typeof url !== 'string' || !PAPERMC_URL_RE.test(url)) return { ok: false, error: 'URL de téléchargement invalide' };
     let file = safeFileName(fileName || 'plugin.jar');
@@ -1104,6 +1317,15 @@ app.whenReady().then(async () => {
   ipcMain.handle('plugins:installed', async (event, id) => {
     const server = loadServers().find((s) => s.id === id);
     if (!server) return { ok: false, error: 'Serveur introuvable' };
+    if (isPluginServer(server)) {
+      try {
+        const r = await pluginReq(server, 'GET', '/api/plugins');
+        const files = ((r && r.plugins) || []).map((x) => x.file).filter(Boolean);
+        return { ok: true, files };
+      } catch (err) {
+        return { ok: false, error: String((err && err.message) || err) };
+      }
+    }
     if (!server.sshUser) return { ok: false, noSsh: true };
     const r = await sshExec(server, `cd ${dirExprFor(server.serverDir)} 2>/dev/null && ls -1 plugins/*.jar 2>/dev/null | xargs -r -n1 basename || echo CDERR`, 20000);
     if (r.error) return { ok: false, error: r.error };
@@ -1118,12 +1340,35 @@ app.whenReady().then(async () => {
   ipcMain.handle('auto:deploy', async (event, { id, auto }) => {
     const server = loadServers().find((s) => s.id === id);
     if (!server) return { ok: false, error: 'Serveur introuvable' };
+    if (isPluginServer(server)) {
+      try {
+        const compiled = compilePluginAuto(auto);
+        const r = await pluginReq(server, 'POST', '/api/auto/save', { id: compiled.id, name: compiled.name, enabled: compiled.enabled, tasks: compiled.tasks });
+        if (!r || !r.ok) return { ok: false, error: String((r && r.error) || 'échec') };
+        return { ok: true, problems: compiled.ignored.length ? ['Ignorés (non supportés en mode plugin) : ' + compiled.ignored.join(', ')] : [], cron: [], watcher: false, plugin: true };
+      } catch (err) {
+        debugLog(`auto:deploy plugin error: ${err.message}`);
+        return { ok: false, error: String((err && err.message) || err) };
+      }
+    }
     if (!server.sshUser) return { ok: false, error: 'SSH requis (onglet Automatisations = VPS avec SSH)' };
     try { return await deployAutomation(server, auto); } catch (err) { debugLog(`auto:deploy error: ${err.message}`); return { ok: false, error: String((err && err.message) || err) }; }
   });
   ipcMain.handle('auto:test', async (event, { id, autoId }) => {
     const server = loadServers().find((s) => s.id === id);
-    if (!server || !server.sshUser) return { ok: false, error: 'SSH requis' };
+    if (!server) return { ok: false, error: 'Serveur introuvable' };
+    if (isPluginServer(server)) {
+      if (!validAutoId(autoId)) return { ok: false, error: 'id invalide' };
+      try {
+        const auto = loadAutos(id).find((a) => a.id === autoId);
+        if (!auto) return { ok: false, error: 'automatisation introuvable (enregistre-la d’abord)' };
+        const compiled = compilePluginAuto(auto);
+        return { ok: true, out: '(mode plugin — test à sec, AUCUNE action exécutée)\ntâches envoyées au plugin :\n' + JSON.stringify(compiled.tasks, null, 2) + (compiled.ignored.length ? '\nignorés : ' + compiled.ignored.join(', ') : '') };
+      } catch (err) {
+        return { ok: false, error: String((err && err.message) || err) };
+      }
+    }
+    if (!server.sshUser) return { ok: false, error: 'SSH requis' };
     if (!validAutoId(autoId)) return { ok: false, error: 'id invalide' };
     const r = await sshExec(server, `L="$HOME/.mc-panel/auto-${autoId}.log"; B=$(wc -l < "$L" 2>/dev/null || echo 0); "$HOME/.mc-panel/auto-${autoId}.sh" --dry; echo "RC=$?"; echo '--- log (nouvelles lignes de ce test, mode DRY, aucune action reelle) ---'; tail -n +$((B+1)) "$L" 2>/dev/null`, 90000);
     if (r.error) return { ok: false, error: r.error };
@@ -1131,14 +1376,35 @@ app.whenReady().then(async () => {
   });
   ipcMain.handle('auto:status', async (event, id) => {
     const server = loadServers().find((s) => s.id === id);
-    if (!server || !server.sshUser) return { ok: false, noSsh: true };
+    if (!server) return { ok: false, noSsh: true };
+    if (isPluginServer(server)) {
+      try {
+        const r = await pluginReq(server, 'GET', '/api/auto/list');
+        const autos = (r && r.autos) || [];
+        const out = '--- automatisations (plugin, en mémoire sur le serveur) ---\n' + (autos.map((a) => `${a.id}  ${a.enabled ? 'ACTIVÉE' : 'désactivée'}  ${a.name || ''}`).join('\n') || '(aucune)');
+        return { ok: true, out };
+      } catch (err) {
+        return { ok: false, error: String((err && err.message) || err) };
+      }
+    }
+    if (!server.sshUser) return { ok: false, noSsh: true };
     const r = await sshExec(server, `echo '--- cron ---'; crontab -l 2>/dev/null | grep 'mc-panel:' || echo '(aucune ligne)'; echo '--- watchers ---'; pgrep -af 'mc-panel/auto-.*sh --watch' || echo '(aucun)'; echo '--- scripts ---'; ls -1 "$HOME/.mc-panel"/auto-*.sh 2>/dev/null || echo '(aucun)'`, 20000);
     if (r.error) return { ok: false, error: r.error };
     return { ok: true, out: r.out || '' };
   });
   ipcMain.handle('auto:log', async (event, { id, autoId, n }) => {
     const server = loadServers().find((s) => s.id === id);
-    if (!server || !server.sshUser) return { ok: false, noSsh: true };
+    if (!server) return { ok: false, noSsh: true };
+    if (isPluginServer(server)) {
+      if (!validAutoId(autoId)) return { ok: false, error: 'id invalide' };
+      try {
+        const r = await pluginReq(server, 'GET', '/api/auto/log?id=' + encodeURIComponent(autoId) + '&n=' + Math.max(10, Number(n) || 60));
+        return { ok: true, out: ((r && r.lines) || []).join('\n') };
+      } catch (err) {
+        return { ok: false, error: String((err && err.message) || err) };
+      }
+    }
+    if (!server.sshUser) return { ok: false, noSsh: true };
     if (!validAutoId(autoId)) return { ok: false, error: 'id invalide' };
     const r = await sshExec(server, `tail -n ${Math.max(10, Number(n) || 60)} "$HOME/.mc-panel/auto-${autoId}.log" 2>/dev/null || echo '(pas encore de log)'`, 20000);
     if (r.error) return { ok: false, error: r.error };
@@ -1146,7 +1412,13 @@ app.whenReady().then(async () => {
   });
   ipcMain.handle('auto:clean', async (event, { id, autoId }) => {
     const server = loadServers().find((s) => s.id === id);
-    if (!server || !server.sshUser) return { ok: false, noSsh: true };
+    if (!server) return { ok: false, noSsh: true };
+    if (isPluginServer(server)) {
+      if (!validAutoId(autoId)) return { ok: true };
+      try { await pluginReq(server, 'POST', '/api/auto/delete', { id: autoId }); } catch { }
+      return { ok: true };
+    }
+    if (!server.sshUser) return { ok: false, noSsh: true };
     if (!validAutoId(autoId)) return { ok: true };
     await sshExec(server, `pkill -f "auto-${autoId}.sh --watch" 2>/dev/null; rm -f "$HOME/.mc-panel/auto-${autoId}.sh" "$HOME/.mc-panel/auto-${autoId}.log" "$HOME/.mc-panel/auto-${autoId}.state" "$HOME/.mc-panel/auto-${autoId}.lock"; (crontab -l 2>/dev/null | grep -v 'mc-panel:${autoId}$') | crontab -; true`, 30000);
     return { ok: true };

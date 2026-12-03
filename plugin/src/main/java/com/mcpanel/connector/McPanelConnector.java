@@ -207,6 +207,49 @@ public class McPanelConnector extends JavaPlugin implements Listener {
             }));
             if (path.equals("/api/player") && isPost(ex)) return sendJson(ex, 200, playerAction(req));
             if (path.equals("/api/stats")) return sendJson(ex, 200, statsJson());
+            if (path.equals("/api/search")) {
+                String q = "";
+                if (query != null) for (String prm : query.split("&")) {
+                    String[] kv = prm.split("=", 2);
+                    if (kv[0].equals("q") && kv.length == 2) {
+                        try { q = java.net.URLDecoder.decode(kv[1], StandardCharsets.UTF_8).toLowerCase(); } catch (Exception ignored) {}
+                    }
+                }
+                final String qq = q;
+                return sendJson(ex, 200, sync(() -> {
+                    java.util.Set<String> names = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+                    // usercache.json : tous les joueurs connus du serveur
+                    try {
+                        File uc = new File(getServer().getWorldContainer().getParentFile(), "usercache.json");
+                        if (uc.isFile()) {
+                            com.google.gson.JsonArray arr = JsonParser.parseString(new String(Files.readAllBytes(uc.toPath()), StandardCharsets.UTF_8)).getAsJsonArray();
+                            for (com.google.gson.JsonElement e : arr) {
+                                if (e.isJsonObject() && e.getAsJsonObject().has("name")) {
+                                    String n = e.getAsJsonObject().get("name").getAsString();
+                                    if (n.length() >= 2 && n.length() <= 16 && (qq.isEmpty() || n.toLowerCase().contains(qq))) names.add(n);
+                                }
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                    // connexions recentes dans le tampon de logs
+                    for (String l : logBuf) {
+                        int i = l.indexOf(" joined the game");
+                        if (i > 0) {
+                            String before = l.substring(0, i);
+                            int sp = before.lastIndexOf(' ');
+                            String n = sp >= 0 ? before.substring(sp + 1) : before;
+                            if (n.length() >= 2 && n.length() <= 16 && (qq.isEmpty() || n.toLowerCase().contains(qq))) names.add(n);
+                        }
+                    }
+                    JsonObject o = ok();
+                    JsonArray arr = new JsonArray();
+                    int cnt = 0;
+                    for (String n : names) { arr.add(n); if (++cnt >= 200) break; }
+                    o.add("names", arr);
+                    o.addProperty("count", names.size());
+                    return o;
+                }));
+            }
             if (path.equals("/api/plugins")) return sendJson(ex, 200, sync(() -> {
                 JsonObject o = ok();
                 JsonArray arr = new JsonArray();
