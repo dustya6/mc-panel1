@@ -11,16 +11,16 @@ set -e
 cd "$(dirname "$0")"
 
 CP_JAR=""
-if [ -f paper-api.jar ]; then
+if [ -f paper-api.jar ] && [ -s paper-api.jar ]; then
   CP_JAR="paper-api.jar"
 elif [ -n "$SERVER_JAR" ] && [ -f "$SERVER_JAR" ]; then
   CP_JAR="$SERVER_JAR"
 else
   JARS=""
   for j in ~/paper.jar ~/minecraft/*.jar ~/versions/*.jar; do
-    [ -f "$j" ] && JARS="$JARS:$j"
+    [ -f "$j" ] && [ -s "$j" ] && JARS="$JARS:$j"   # -s = ignore les jars vides (ex: paper.jar à 0 octet)
   done
-  LIBS=$(find ~/libraries -name '*.jar' 2>/dev/null | tr '\n' ':')
+  LIBS=$(find ~/libraries -name '*.jar' -size +0c 2>/dev/null | tr '\n' ':')
   CP_JAR="${JARS#:}${LIBS%:}"
   if [ -n "$CP_JAR" ]; then
     echo "Classpath = jars du serveur ($(echo "$CP_JAR" | tr ':' '\n' | wc -l) jars)"
