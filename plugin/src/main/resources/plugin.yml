@@ -1,7 +1,7 @@
 name: McPanelConnector
 version: 1.0.0
 main: com.mcpanel.connector.McPanelConnector
-api-version: '1.21'
+api-version: '1.20'
 description: Connecteur MC Panel — API HTTP protégée par clé API + appairage via /code
 author: Capt
 commands:

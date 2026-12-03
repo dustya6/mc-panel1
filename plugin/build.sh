@@ -50,7 +50,7 @@ fi
 
 echo "Compilation (classpath: $CP_JAR)..."
 rm -rf build && mkdir -p build/classes
-javac -encoding UTF-8 -cp "$CP_JAR" -d build/classes $(find src/main/java -name '*.java')
+javac --release 17 -encoding UTF-8 -cp "$CP_JAR" -d build/classes $(find src/main/java -name '*.java')
 cp -r src/main/resources/* build/classes/
 (cd build/classes && jar cf ../../mc-panel-connector.jar .)
 echo "OK -> $(pwd)/mc-panel-connector.jar"

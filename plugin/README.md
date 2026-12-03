@@ -9,7 +9,7 @@ Plugin à installer sur le serveur Minecraft du client. Il ouvre une **API HTTP 
 cd ~/mc-panel1/plugin
 chmod +x build.sh
 ./build.sh
-# si javac manque : sudo apt install -y openjdk-21-jdk-headless
+# si javac manque (JRE seule) : sudo apt update && sudo apt install -y openjdk-17-jdk-headless
 # -> produit mc-panel-connector.jar
 ```
 
