@@ -2562,11 +2562,14 @@ function renderPluginRow(pl, version) {
 
 async function loadInstalledPlugins() {
   if (!plugInstalledEl) return;
-  const noSsh = !currentServer || !currentServer.sshUser;
+  const plug = isPlug(currentServer);
+  const noSsh = !currentServer || (!currentServer.sshUser && !plug);
   if (plugInstalledHint) {
     plugInstalledHint.textContent = noSsh
       ? 'Pas de SSH sur ce serveur (Aternos gratuit) : on peut seulement télécharger le .jar sur ton PC, puis l\u2019uploader toi-même (chez Aternos : onglet « Plugins » du panel Aternos).'
-      : 'Plugins déjà présents dans le dossier plugins/ du serveur (lus via SSH).';
+      : plug
+        ? 'Plugins déjà présents dans plugins/ du serveur (lus via le plugin McPanelConnector).'
+        : 'Plugins déjà présents dans le dossier plugins/ du serveur (lus via SSH).';
   }
   plugInstalledEl.innerHTML = '';
   if (noSsh) return;
@@ -2603,6 +2606,13 @@ async function loadInstalledPlugins() {
     del.title = 'Supprimer ce .jar du serveur (retiré au prochain démarrage)';
     del.addEventListener('click', async () => {
       if (!confirm(`Supprimer plugins/${f} du serveur ?`)) return;
+      if (isPlug(currentServer)) {
+        try {
+          await pluginApi('/api/plugins/delete', 'POST', { fileName: f });
+        } catch (err) { alert('Erreur : ' + err.message); return; }
+        loadInstalledPlugins();
+        return;
+      }
       const raw = String(currentServer.serverDir || '~/minecraft').trim();
       const dirE = raw.startsWith('~') ? `"$HOME${raw.slice(1)}"` : `"${raw}"`;
       const r2 = await window.api.sshExec(currentServer.id, `cd ${dirE} && rm -f "plugins/${f}" && echo RMOK`);

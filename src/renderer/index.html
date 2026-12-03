@@ -135,12 +135,15 @@
         <div class="card">
           <div class="card-title">Contrôle du serveur <span id="srv-ctl-status" class="hint"></span></div>
           <p id="srv-state" class="hint">…</p>
+          <p id="srv-dir" class="hint"></p>
+          <p id="srv-pid" class="hint"></p>
+          <p id="srv-uptime" class="hint"></p>
           <div class="ctl-btns">
             <button type="button" id="btn-srv-start" class="primary">Démarrer</button>
             <button type="button" id="btn-srv-stop" class="danger">Arrêter</button>
             <button type="button" id="btn-srv-restart">Redémarrer</button>
           </div>
-          <p class="hint">Arrêter / Redémarrer envoient <code>stop</code> par RCON (arrêt propre). Démarrer exécute la « commande de démarrage » renseignée dans Mes serveurs (section SSH).</p>
+          <p class="hint">Arrêter / Redémarrer envoient <code>stop</code> (via le plugin en mode appairé, ou RCON). Démarrer exécute la « commande de démarrage » (Mes serveurs en SSH, ou <code>start-cmd</code> dans la config du plugin).</p>
         </div>
       </section>
       <section id="page-settings" hidden>
