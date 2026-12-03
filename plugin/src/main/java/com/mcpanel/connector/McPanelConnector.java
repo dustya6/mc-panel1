@@ -728,28 +728,31 @@ public class McPanelConnector extends JavaPlugin implements Listener {
         if (startCmd == null || startCmd.trim().isEmpty()) {
             return err("start-cmd est vide dans plugins/McPanelConnector/config.yml (ex : java -Xmx4G -jar paper-26.2.jar --nogui)");
         }
+        // SPAWN SYNCHRONE, AVANT le /stop : une tâche async du scheduler ne tournerait plus
+        // une fois l'arrêt lancé -> le watchdog ne serait jamais créé
         final File dir = getDataFolder().getParentFile().getParentFile(); // racine du serveur
         final long pid = ProcessHandle.current().pid();
-        final boolean w = waitStop;
         final String cmd = startCmd.trim();
-        Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
-            try {
-                StringBuilder sb = new StringBuilder("#!/usr/bin/env bash\n");
-                if (w) sb.append("while kill -0 ").append(pid).append(" 2>/dev/null; do sleep 2; done\n");
-                sb.append("cd ").append(shQuote(dir.getAbsolutePath())).append("\n");
-                sb.append("nohup setsid ").append(cmd).append(" >/dev/null 2>&1 &\n");
-                File f = new File(dir, ".mcpanel-start.sh");
-                Files.writeString(f.toPath(), sb.toString(), StandardCharsets.UTF_8);
-                f.setExecutable(true);
-                new ProcessBuilder("nohup", "setsid", "bash", f.getAbsolutePath())
-                        .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                        .redirectError(ProcessBuilder.Redirect.DISCARD)
-                        .start();
-                push(eventBuf, System.currentTimeMillis() + " CONTROL start" + (w ? "/restart" : "") + " -> " + cmd);
-            } catch (Exception e) {
-                push(eventBuf, System.currentTimeMillis() + " ERR start: " + e.getMessage());
-            }
-        });
+        try {
+            StringBuilder sb = new StringBuilder("#!/usr/bin/env bash\n");
+            if (waitStop) sb.append("while kill -0 ").append(pid).append(" 2>/dev/null; do sleep 2; done\n");
+            sb.append("cd ").append(shQuote(dir.getAbsolutePath())).append("\n");
+            sb.append("nohup setsid ").append(cmd).append(" >/dev/null 2>&1 &\n");
+            File f = new File(dir, ".mcpanel-start.sh");
+            Files.writeString(f.toPath(), sb.toString(), StandardCharsets.UTF_8);
+            f.setExecutable(true);
+            new ProcessBuilder("nohup", "setsid", "bash", f.getAbsolutePath())
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start();
+            String msg = "CONTROL start" + (waitStop ? "/restart" : "") + " -> " + cmd;
+            getLogger().info(msg); // visible dans logs/latest.log
+            push(eventBuf, System.currentTimeMillis() + " " + msg);
+        } catch (Exception e) {
+            getLogger().warning("ERR start: " + e.getMessage());
+            push(eventBuf, System.currentTimeMillis() + " ERR start: " + e.getMessage());
+            return err("start: " + e.getMessage());
+        }
         if (waitStop) Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "stop");
         return ok();
     }
