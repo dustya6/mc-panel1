@@ -303,6 +303,11 @@ async function doConnect() {
       testResultEl.textContent = `Code refusé : ${(pair && pair.error) || 'inconnu, expiré ou déjà utilisé (valable 5 min — refais /code)'}`;
       return;
     }
+    if (pair.host && /^(127\.|localhost|0\.0\.0\.0)/i.test(String(pair.host))) {
+      testResultEl.className = 'err';
+      testResultEl.textContent = `Le plugin annonce « ${pair.host} » comme adresse — injoignable depuis ton PC. Sur le serveur, mets public-host: "TON_IP_PUBLIQUE" dans plugins/McPanelConnector/config.yml (ex : public-host: "62.220.136.19"), redémarre le serveur, refais /code et réessaie.`;
+      return;
+    }
     pendingPairKey = pair.apiKey || '';
     if (!field('f-name') && pair.name) document.getElementById('f-name').value = String(pair.name).replace(/[§&<>"]/g, '').slice(0, 40) || 'Mon serveur';
     if (pair.host) document.getElementById('f-host').value = pair.host;
@@ -1430,6 +1435,11 @@ formEl.addEventListener('submit', async (e) => {
     if (!pair || !pair.ok) {
       testResultEl.className = 'err';
       testResultEl.textContent = `Code refusé : ${(pair && pair.error) || 'inconnu, expiré ou déjà utilisé (valable 5 min — refais /code)'}`;
+      return;
+    }
+    if (pair.host && /^(127\.|localhost|0\.0\.0\.0)/i.test(String(pair.host))) {
+      testResultEl.className = 'err';
+      testResultEl.textContent = `Le plugin annonce « ${pair.host} » — injoignable depuis ton PC. Mets public-host: "TON_IP_PUBLIQUE" dans plugins/McPanelConnector/config.yml sur le serveur, redémarre, refais /code et réessaie.`;
       return;
     }
     data.apiKey = pair.apiKey || '';

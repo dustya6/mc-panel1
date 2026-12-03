@@ -94,7 +94,10 @@ public class McPanelConnector extends JavaPlugin implements Listener {
         pairServer = getConfig().getString("pair-server", "http://62.220.136.19:8787");
         publicHost = getConfig().getString("public-host", "");
         if (publicHost.isEmpty()) publicHost = Bukkit.getIp();
-        if (publicHost.isEmpty() || publicHost.equals("0.0.0.0")) publicHost = "127.0.0.1";
+        if (publicHost.isEmpty() || publicHost.equals("0.0.0.0")) {
+            publicHost = "127.0.0.1";
+            getLogger().warning("public-host est vide dans config.yml -> les codes /code contiendront 127.0.0.1 (injoignable depuis un autre PC). Mets public-host: \"TON_IP_PUBLIQUE\" puis redémarre.");
+        }
 
         apiKey = getConfig().getString("api-key", "");
         if (apiKey.isEmpty() || apiKey.equals("CHANGE_ME")) {
