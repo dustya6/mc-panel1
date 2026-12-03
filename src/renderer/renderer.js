@@ -2200,6 +2200,29 @@ btnSrvStop.addEventListener('click', () => withRefresh(btnSrvStop, async () => {
 
 btnSrvRestart.addEventListener('click', () => withRefresh(btnSrvRestart, async () => {
   if (srvCtlStatus) srvCtlStatus.textContent = 'Redémarrage : arrêt en cours...';
+  if (isPlug(currentServer)) {
+    // UNE SEULE action 'restart' : le plugin lance un watchdog qui attend la mort du JVM puis relance start-cmd
+    // (évite la course stop->start où le nouveau JVM n'arrive pas à binder le port)
+    try {
+      await pluginApi('/api/control', 'POST', { action: 'restart' });
+      if (srvCtlStatus) srvCtlStatus.textContent = 'Redémarrage demandé au plugin (stop + relance via start-cmd)...';
+    } catch (err) {
+      if (srvCtlStatus) srvCtlStatus.textContent = 'Erreur : ' + err.message;
+      return;
+    }
+    for (let i = 0; i < 90; i++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      const st = await window.api.getStatus(currentServer.id).catch(() => null);
+      if (st && st.ping) {
+        if (srvCtlStatus) srvCtlStatus.textContent = 'Serveur de retour en ligne ✓';
+        break;
+      }
+      if (i === 89 && srvCtlStatus) srvCtlStatus.textContent = 'Toujours hors ligne après 3 min — vérifie logs du serveur + start-cmd dans la config du plugin.';
+    }
+    await loadServerCtl();
+    await loadStatus();
+    return;
+  }
   try {
     await srvStop();
   } catch (err) { /* le serveur est peut-être déjà arrêté */ }
