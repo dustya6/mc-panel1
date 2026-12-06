@@ -1529,3 +1529,26 @@ button:active:not(:disabled),
 
 /* champs : bord qui s'éclaircit au survol (le focus garde sa couleur) */
 input:hover, select:hover, textarea:hover { border-color: var(--border-strong); }
+
+/* ============================================================
+   PAGE-BAR v11 — actions toujours visibles en haut de page
+   (sticky dans le <main> qui scrolle) ; les cartes ne cachent
+   plus les boutons principaux.
+   ============================================================ */
+.page-bar {
+  position: sticky; top: 0; z-index: 40;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 8px 2px 12px; margin: -8px 0 16px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.page-bar .page-bar-title {
+  font-family: var(--mono); font-size: 11px; text-transform: uppercase;
+  letter-spacing: .09em; color: var(--muted); margin-right: 4px;
+}
+.page-bar .spacer { flex: 1; }
+.page-bar form.row { flex: 1; min-width: 240px; margin: 0; }
+.page-bar form.row input { flex: 1; }
+
+/* console : le champ de commande reste épinglé en bas de la carte */
+#console-form { position: sticky; bottom: 0; z-index: 5; background: var(--panel); padding-top: 10px; }

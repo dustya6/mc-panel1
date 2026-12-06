@@ -132,17 +132,20 @@
         </div>
       </section>
       <section id="page-server" hidden>
+        <div class="page-bar">
+          <span class="page-bar-title">Contrôle</span>
+          <button type="button" id="btn-srv-start" class="primary">Démarrer</button>
+          <button type="button" id="btn-srv-stop" class="danger">Arrêter</button>
+          <button type="button" id="btn-srv-restart">Redémarrer</button>
+          <span class="spacer"></span>
+          <span id="srv-ctl-status" class="hint"></span>
+        </div>
         <div class="card">
-          <div class="card-title">Contrôle du serveur <span id="srv-ctl-status" class="hint"></span></div>
+          <div class="card-title">État du serveur</div>
           <p id="srv-state" class="hint">…</p>
           <p id="srv-dir" class="hint"></p>
           <p id="srv-pid" class="hint"></p>
           <p id="srv-uptime" class="hint"></p>
-          <div class="ctl-btns">
-            <button type="button" id="btn-srv-start" class="primary">Démarrer</button>
-            <button type="button" id="btn-srv-stop" class="danger">Arrêter</button>
-            <button type="button" id="btn-srv-restart">Redémarrer</button>
-          </div>
           <p class="hint">Arrêter / Redémarrer envoient <code>stop</code> (via le plugin en mode appairé, ou RCON). Démarrer exécute la « commande de démarrage » (Mes serveurs en SSH, ou <code>start-cmd</code> dans la config du plugin).</p>
         </div>
       </section>
@@ -160,12 +163,15 @@
         <button type="button" id="btn-about" class="ghost">À propos</button>
       </section>
       <section id="page-stats" hidden>
-        <div class="card">
-          <div class="card-title">Rechercher</div>
+        <div class="page-bar">
+          <span class="page-bar-title">Rechercher</span>
           <form id="stats-search-form" class="row">
             <input id="stats-search-input" type="text" placeholder="Un joueur (ex : Steve) ou un mot-clé de stat (ex : tps, record, disque)…" autocomplete="off" />
             <button type="submit" class="primary">Rechercher</button>
           </form>
+        </div>
+        <div class="card">
+          <div class="card-title">Résultats</div>
           <p id="stats-search-status" class="hint"></p>
           <ul id="stats-search-results" class="players"></ul>
         </div>
@@ -173,12 +179,26 @@
         <p id="stats-empty" class="hint" hidden>Aucune donnée pour l’instant — l’appli enregistre un échantillon toutes les 15 s ; reviens dans quelques minutes.</p>
       </section>
       <section id="page-news" hidden>
+        <div class="page-bar">
+          <span class="page-bar-title">Actualités</span>
+          <span class="hint">alertes (disque / RAM / CPU / TPS), serveur en ligne / hors ligne, joueurs (ban / kick)</span>
+          <span class="spacer"></span>
+          <button type="button" id="btn-news-clear" class="ghost">Tout effacer</button>
+        </div>
         <div class="card">
-          <div class="card-title">Actualités <span class="hint">alertes (disque / RAM / CPU / TPS), serveur en ligne / hors ligne, joueurs (ban / kick)</span> <button type="button" id="btn-news-clear" class="ghost" style="float:right">Tout effacer</button></div>
+          <div class="card-title">Journal</div>
           <ul id="news-list" class="news-list"></ul>
         </div>
       </section>
       <section id="page-plugins" hidden>
+        <div class="page-bar">
+          <span class="page-bar-title">Plugins</span>
+          <form id="plug-form" class="row">
+            <input id="plug-q" type="text" placeholder="Nom du plugin, ex : LuckPerms, WorldEdit, EssentialsX..." />
+            <button type="submit" class="primary">Rechercher</button>
+          </form>
+          <button type="button" id="btn-plug-installed" class="ghost">Rafraîchir le serveur</button>
+        </div>
         <div class="card">
           <div class="card-title">Ma plateforme</div>
           <div class="row plug-bar">
@@ -201,28 +221,27 @@
           <p class="hint">Détecté automatiquement depuis ton serveur quand c'est possible — tu peux changer (ex : NeoForge + 21.11). Chaque plugin est ensuite marqué compatible ou non avec TA plateforme et TA version.</p>
         </div>
         <div class="card">
-          <div class="card-title">Rechercher un plugin (Hangar)</div>
-          <form id="plug-form" class="row">
-            <input id="plug-q" type="text" placeholder="Nom du plugin, ex : LuckPerms, WorldEdit, EssentialsX..." />
-            <button type="submit" class="primary">Rechercher</button>
-          </form>
-          <p class="hint">Laisse vide pour voir les plugins les plus téléchargés. Clique sur un plugin pour ouvrir sa page Hangar dans ton navigateur.</p>
+          <div class="card-title">Résultats Hangar</div>
+          <p class="hint">Laisse vide la recherche pour voir les plugins les plus téléchargés. Clique sur un plugin pour ouvrir sa page Hangar dans ton navigateur.</p>
           <div id="plug-results"></div>
         </div>
         <div class="card" id="card-plug-installed">
-          <div class="card-title">Sur mon serveur (dossier <code>plugins/</code>) <button type="button" id="btn-plug-installed" class="ghost">Rafraîchir</button></div>
+          <div class="card-title">Sur mon serveur (dossier <code>plugins/</code>)</div>
           <p id="plug-installed-hint" class="hint"></p>
           <ul id="plug-installed"></ul>
         </div>
       </section>
       <section id="page-automations" hidden>
+        <div class="page-bar">
+          <span class="page-bar-title">Automatisations</span>
+          <button type="button" id="btn-auto-new" class="primary">+ Nouveau</button>
+          <span class="spacer"></span>
+          <span id="auto-list-status" class="hint"></span>
+        </div>
         <div class="card" id="auto-list-card">
-          <div class="card-title">Automatisations
-            <button type="button" id="btn-auto-new" class="primary">Nouveau</button>
-          </div>
+          <div class="card-title">Liste</div>
           <ul id="auto-list" class="auto-list"></ul>
           <p id="auto-list-empty" class="hint">Aucune automatisation pour l'instant — clique sur « Nouveau ».</p>
-          <p id="auto-list-status" class="hint"></p>
         </div>
         <div class="card" id="auto-editor-card" hidden>
           <div class="auto-ed-head">
@@ -250,6 +269,10 @@
         <div id="servers-form-slot"></div>
       </section>
       <section id="page-players" hidden>
+        <div class="page-bar">
+          <span class="page-bar-title">Joueurs</span>
+          <button type="button" id="btn-refresh-players" class="ghost">Rafraîchir</button>
+        </div>
         <div class="card" id="card-stats">
           <div class="card-title">Statistiques des joueurs</div>
           <div class="stat-big-row">
@@ -259,7 +282,7 @@
         </div>
         <div class="top-cards">
           <div class="card">
-            <div class="card-title">En ligne <button type="button" id="btn-refresh-players" class="ghost">Rafraîchir</button></div>
+            <div class="card-title">En ligne</div>
             <ul id="players-online" class="players"></ul>
           </div>
           <div class="card" id="card-whitelist">
