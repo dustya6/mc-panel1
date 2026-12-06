@@ -1567,28 +1567,18 @@ input:hover, select:hover, textarea:hover { border-color: var(--border-strong); 
 .srv-meta-val { font-family: var(--mono); font-size: 13px; color: var(--text); word-break: break-all; }
 
 /* ============================================================
-   FLAT v12 — plus de "cartes" partout (trop IA) : les blocs de
-   page deviennent plats (fond transparent, plus de coins verts,
-   juste un titre mono + un filet bas). Les modales et le
-   formulaire d'appairage restent encadrés.
+   PANELS v13 — blocs bien visibles mais sobres (anti-IA) :
+   fond panneau + bordure hairline + coins arrondis 10px,
+   et PLUS les coins verts en équerre (style HUD) hors modales.
    ============================================================ */
 .card:not(.modal-box):not(.form-card) {
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid var(--border);
-  border-radius: 0;
-  padding: 2px 0 20px;
-  margin-bottom: 26px;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
 }
 .card:not(.modal-box):not(.form-card)::before,
-.card:not(.modal-box):not(.form-card)::after { display: none; } /* plus de coins HUD */
+.card:not(.modal-box):not(.form-card)::after { display: none; } /* plus de coins HUD verts */
+.card:not(.modal-box):not(.form-card) > .card-title { margin-bottom: 14px; }
 
-/* titres de section : label mono sobre, filet déjà posé par la carte */
-.card:not(.modal-box):not(.form-card) > .card-title {
-  margin-bottom: 14px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--border);
-}
-
-/* KPI : plus de tuile encadrée, juste le gros chiffre + label */
-.card.kpi:not(.modal-box) { border-bottom: none; padding-bottom: 8px; margin-bottom: 10px; }
+/* KPI : tuiles sobres (fond panneau, filet, pas de gros cadre) */
+.card.kpi:not(.modal-box) { border-radius: 10px; }
