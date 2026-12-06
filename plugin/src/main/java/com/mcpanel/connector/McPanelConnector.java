@@ -210,6 +210,16 @@ public class McPanelConnector extends JavaPlugin implements Listener {
                 o.add("bans", arr);
                 return o;
             }));
+            if (path.equals("/api/whitelist")) return sendJson(ex, 200, sync(() -> {
+                JsonObject o = ok();
+                o.addProperty("enabled", Bukkit.hasWhitelist());
+                JsonArray arr = new JsonArray();
+                for (org.bukkit.OfflinePlayer p : Bukkit.getWhitelistedPlayers()) {
+                    arr.add(p.getName() == null ? "?" : p.getName());
+                }
+                o.add("whitelisted", arr);
+                return o;
+            }));
             if (path.equals("/api/player") && isPost(ex)) return sendJson(ex, 200, playerAction(req));
             if (path.equals("/api/stats")) return sendJson(ex, 200, statsJson());
             if (path.equals("/api/search")) {
