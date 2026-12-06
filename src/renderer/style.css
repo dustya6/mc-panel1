@@ -1595,12 +1595,12 @@ select option:checked { background: var(--accent); color: var(--accent-ink); }
 .plug-sel-wrap { position: relative; display: flex; gap: 6px; align-items: center; }
 .plug-sel-wrap.grow { flex: 1; min-width: 0; }
 .plug-sel-wrap.grow input { flex: 1; margin-top: 5px; }
-.plug-select-btn { width: auto; white-space: nowrap; margin-top: 5px; }
+.plug-select-btn { width: auto; white-space: nowrap; margin-top: 5px; background: var(--panel-2); border: 1px solid var(--border-strong); color: var(--text); }
 .plug-select-btn.caret { padding: 10px 12px; font-family: var(--mono); }
 .plug-menu {
   position: absolute; top: calc(100% + 4px); left: 0; min-width: 100%; max-width: 320px;
   max-height: 260px; overflow-y: auto; background: var(--panel-2);
-  border: 1px solid var(--border-strong); z-index: 90; padding: 4px;
+  border: 1px solid var(--border-strong); z-index: 120; padding: 4px;
 }
 .plug-menu-item {
   display: block; width: 100%; text-align: left; padding: 8px 10px;

@@ -29,7 +29,6 @@ const pageNews = document.getElementById('page-news');
 const pagePlugins = document.getElementById('page-plugins');
 const plugPlatformBtn = document.getElementById('plug-platform-btn');
 const plugPlatformMenu = document.getElementById('plug-platform-menu');
-const plugVersionBtn = document.getElementById('plug-version-btn');
 const plugVersionMenu = document.getElementById('plug-version-menu');
 const plugVersionEl = document.getElementById('plug-version');
 let plugPlatformValue = 'paper';
@@ -2480,13 +2479,15 @@ async function initPluginsPage() {
         if (!wasOpen) plugPlatformMenu.hidden = false;
       });
     }
-    if (plugVersionBtn && plugVersionMenu) {
-      plugVersionBtn.addEventListener('click', async (e) => {
+    if (plugVersionEl && plugVersionMenu) {
+      const openV = async (e) => {
         e.stopPropagation();
-        const wasOpen = !plugVersionMenu.hidden;
         closePlugMenus();
-        if (!wasOpen) { await loadPlugVersions(); plugVersionMenu.hidden = false; }
-      });
+        await loadPlugVersions();
+        plugVersionMenu.hidden = false;
+      };
+      plugVersionEl.addEventListener('focus', openV);
+      plugVersionEl.addEventListener('click', openV);
     }
     document.addEventListener('click', () => closePlugMenus());
     if (plugVersionEl) plugVersionEl.addEventListener('change', async () => {
