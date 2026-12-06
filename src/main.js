@@ -10,7 +10,7 @@ const { Client } = require('ssh2');
 
 let mainWindow = null;
 const logStreams = new Map();
-const BUILD = 'plugin-v17';
+const BUILD = 'plugin-v18';
 
 // ---- Licence (niveau 2 : activation en ligne sur NOTRE serveur) ----
 // REMPLACE par l'URL HTTPS de ton serveur de licences avant la vraie vente
@@ -1240,6 +1240,39 @@ app.whenReady().then(async () => {
     }
   });
 
+  // versions de jeu existantes pour une plateforme Hangar (dérivées des projets populaires, cachées par plateforme)
+  const platVersionCache = new Map();
+  async function hangarPlatformVersions(platform) {
+    const code = HANGAR_PLATFORMS[String(platform || 'paper').toLowerCase()] || 'PAPER';
+    if (platVersionCache.has(code)) return platVersionCache.get(code);
+    const set = new Set();
+    try {
+      const tops = normProjects(await hangarGet('/projects', { limit: 12, sort: '-downloads' }));
+      await Promise.all(tops.map(async (p) => {
+        try {
+          const owner = (p.namespace && p.namespace.owner) || '';
+          const slug = (p.namespace && p.namespace.slug) || p.name;
+          const vs = await hangarVersions(owner, slug);
+          for (const v of vs) {
+            if (Array.isArray(v.platforms) && v.platforms.some((x) => String(x).toUpperCase() === code)) {
+              for (const g of (v.gameVersions || [])) if (g) set.add(String(g));
+            }
+          }
+        } catch {}
+      }));
+    } catch {}
+    const list = [...set].sort((a, b) => {
+      const A = verParts(a); const B = verParts(b);
+      for (let i = 0; i < Math.max(A.length, B.length); i++) { const d = (B[i] || 0) - (A[i] || 0); if (d) return d; }
+      return 0;
+    }).slice(0, 30);
+    platVersionCache.set(code, list);
+    return list;
+  }
+  ipcMain.handle('plugins:versions', async (event, platform) => {
+    try { return { ok: true, versions: await hangarPlatformVersions(platform) }; }
+    catch (err) { return { ok: false, error: String((err && err.message) || err), versions: [] }; }
+  });
   ipcMain.handle('plugins:search', async (event, args) => {
     try {
       const results = await searchPlugins((args && args.query) || '', (args && args.platform) || 'paper', (args && args.version) || '');

@@ -2405,13 +2405,29 @@ function showPlugSaved() {
   plugSavedTimer = setTimeout(() => { plugSavedEl.hidden = true; plugSavedTimer = null; }, 2000);
 }
 
+async function loadPlugVersions() {
+  const dl = document.getElementById('plug-versions');
+  if (!dl || !plugPlatformEl) return;
+  try {
+    const r = await window.api.pluginsVersions(plugPlatformEl.value);
+    dl.innerHTML = '';
+    for (const v of (r && r.versions) || []) {
+      const o = document.createElement('option');
+      o.value = v;
+      dl.appendChild(o);
+    }
+  } catch {}
+}
+
 async function initPluginsPage() {
   await fillPluginFields();
+  await loadPlugVersions();
   if (!pluginsInitDone) {
     pluginsInitDone = true;
     if (plugPlatformEl) plugPlatformEl.addEventListener('change', async () => {
       await window.api.setSetting('plugPlatform', plugPlatformEl.value);
       showPlugSaved();
+      await loadPlugVersions();
       doPluginSearch(plugQEl ? plugQEl.value.trim() : '');
     });
     if (plugVersionEl) plugVersionEl.addEventListener('change', async () => {

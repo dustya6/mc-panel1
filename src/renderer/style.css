@@ -1585,3 +1585,8 @@ input:hover, select:hover, textarea:hover { border-color: var(--border-strong); 
 
 /* v16 : modales et formulaire d'appairage carrés eux aussi */
 .card.modal-box, .card.form-card { border-radius: 0; }
+
+/* v17 : dropdown des <select> lisible en sombre (avant : options blanches sur blanc) */
+select option { background: var(--panel-2); color: var(--text); }
+select option:hover { background: var(--panel-3); }
+select option:checked { background: var(--accent); color: var(--accent-ink); }
