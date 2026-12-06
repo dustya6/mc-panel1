@@ -383,8 +383,16 @@ public class McPanelConnector extends JavaPlugin implements Listener {
                 o.addProperty("players", Bukkit.getOnlinePlayers().size());
                 o.addProperty("maxPlayers", Bukkit.getMaxPlayers());
                 try {
-                    double[] tps = Bukkit.getServer().spigot().getTPS(); // dispo Spigot ET Paper
-                    o.addProperty("tps", tps[0]);
+                    double[] tps = null;
+                    try {
+                        // Paper : Bukkit.getTPS() statique
+                        tps = (double[]) org.bukkit.Bukkit.class.getMethod("getTPS").invoke(null);
+                    } catch (Throwable t1) {
+                        // Spigot : Server.Spigot().getTPS() (n'existe plus dans l'API Paper recente -> réflexion)
+                        Object sp = Bukkit.getServer().spigot();
+                        tps = (double[]) sp.getClass().getMethod("getTPS").invoke(sp);
+                    }
+                    if (tps != null && tps.length > 0) o.addProperty("tps", tps[0]);
                 } catch (Throwable ignored) {}
                 try { o.addProperty("mspt", Bukkit.getAverageTickTime()); } catch (Throwable ignored) {} // Paper uniquement
                 o.addProperty("uptimeSec", (System.currentTimeMillis() - startTime) / 1000);
