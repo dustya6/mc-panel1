@@ -264,7 +264,25 @@ public class McPanelConnector extends JavaPlugin implements Listener {
                 if (fs != null) for (File f : fs) {
                     JsonObject p = new JsonObject();
                     p.addProperty("file", f.getName());
-                    org.bukkit.plugin.Plugin pl = Bukkit.getPluginManager().getPlugin(f.getName().replace(".jar", ""));
+                    org.bukkit.plugin.Plugin pl = null;
+                    {
+                        String base = f.getName().replace(".jar", "");
+                        pl = Bukkit.getPluginManager().getPlugin(base);
+                        if (pl == null) {
+                            String bn = base.toLowerCase().replace("-", "").replace("_", "");
+                            String best = null;
+                            for (org.bukkit.plugin.Plugin q : Bukkit.getPluginManager().getPlugins()) {
+                                String qn = q.getName().toLowerCase().replace("-", "").replace("_", "");
+                                if (qn.equals(bn) || bn.startsWith(qn) || qn.startsWith(bn)) {
+                                    if (best == null || qn.length() > best.length()) best = qn;
+                                }
+                            }
+                            if (best != null) for (org.bukkit.plugin.Plugin q : Bukkit.getPluginManager().getPlugins()) {
+                                String qn = q.getName().toLowerCase().replace("-", "").replace("_", "");
+                                if (qn.equals(best)) { pl = q; break; }
+                            }
+                        }
+                    }
                     p.addProperty("loaded", pl != null && pl.isEnabled());
                     p.addProperty("name", pl != null ? pl.getName() : f.getName());
                     p.addProperty("version", pl != null ? pl.getDescription().getVersion() : "");
