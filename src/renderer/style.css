@@ -1482,26 +1482,24 @@ label { color: var(--muted); font-family: var(--mono); font-size: 10.5px; font-w
 #license-overlay { background-image: none; }
 
 /* ============================================================
+   HOVER/CLICK v10 — UNIQUEMENT les éléments cliquables animent
+   (boutons, nav, items de listes, blocs éditeur, champs).
+   Les cartes non cliquables (.card/.kpi/.stats-card), la heatmap
+   et les actualités ne bougent PAS au survol.
    HOVER v10 — micro-animations de survol (sobres : transition seule,
    pas de glow/ombre/gradient, 160 ms, désactivées si reduced-motion)
    ============================================================ */
-.card, .nav-btn, button, .server-item, .kpi, .auto-item, .pal-block, .auto-block,
-.plug-row, .pl, .news-item, .stats-card, .hm-cell, .chart-btn, .set-btn,
+.nav-btn, button, .server-item, .auto-item, .pal-block, .auto-block,
+.plug-row, .pl, .chart-btn, .set-btn,
 input, select, textarea, .blk-tip {
   transition: border-color .16s ease, background-color .16s ease, color .16s ease,
               transform .16s ease, opacity .16s ease;
 }
 
-/* cartes : léger lift + bord qui s'éclaircit */
-.card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
-.kpi:hover { border-color: var(--border-strong); }
-.stats-card:hover { transform: translateY(-2px); border-color: var(--border-strong); }
-
 /* sidebar / listes : léger décalage horizontal */
 .nav-btn:hover { transform: translateX(3px); }
 .server-item:hover { transform: translateX(3px); }
 .auto-item:hover { transform: translateX(3px); border-color: var(--border-strong); }
-.news-item:hover { background: var(--panel-2); transform: translateX(2px); }
 
 /* boutons : petit lift au survol, "press" au clic */
 button:hover:not(:disabled) { transform: translateY(-1px); }
@@ -1515,10 +1513,8 @@ button:active:not(:disabled),
 .auto-block:active,
 .plug-row:active,
 .pl:active,
-.news-item:active,
 .chart-btn:active,
 .set-btn:active,
-.hm-cell:active,
 .type-btn:active,
 .set-row button:active {
   transform: scale(.96);
@@ -1530,10 +1526,6 @@ button:active:not(:disabled),
 
 /* lignes de plugins / joueurs */
 .plug-row:hover, .pl:hover { background: var(--panel-2); border-color: var(--border-strong); }
-
-/* cellules de la heatmap : zoom discret */
-.hm-cell { position: relative; }
-.hm-cell:hover { transform: scale(1.25); z-index: 3; border-color: var(--border-strong); }
 
 /* champs : bord qui s'éclaircit au survol (le focus garde sa couleur) */
 input:hover, select:hover, textarea:hover { border-color: var(--border-strong); }
