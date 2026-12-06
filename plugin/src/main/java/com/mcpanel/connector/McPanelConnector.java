@@ -260,6 +260,7 @@ public class McPanelConnector extends JavaPlugin implements Listener {
                 JsonArray arr = new JsonArray();
                 File pdir = pluginsDir();
                 File[] fs = pdir.listFiles((d, n) -> n.endsWith(".jar"));
+                getLogger().info("/api/plugins dir=" + pdir.getAbsolutePath() + " jars=" + (fs == null ? -1 : fs.length));
                 if (fs != null) for (File f : fs) {
                     JsonObject p = new JsonObject();
                     p.addProperty("file", f.getName());
