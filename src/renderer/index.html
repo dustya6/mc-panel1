@@ -134,11 +134,12 @@
       <section id="page-server" hidden>
         <div class="page-bar">
           <span class="page-bar-title">Contrôle</span>
-          <button type="button" id="btn-srv-start" class="primary">Démarrer</button>
-          <button type="button" id="btn-srv-stop" class="danger">Arrêter</button>
-          <button type="button" id="btn-srv-restart">Redémarrer</button>
+          <button type="button" id="btn-srv-start" class="primary big">Démarrer</button>
+          <button type="button" id="btn-srv-stop" class="danger big">Arrêter</button>
+          <button type="button" id="btn-srv-restart" class="big">Redémarrer</button>
           <span class="spacer"></span>
           <span id="srv-ctl-status" class="hint"></span>
+          <span class="info" data-tip="Arrêt / redémarrage : stop envoyé au serveur via le plugin. Démarrage : start-cmd renseigné dans plugins/McPanelConnector/config.yml (le plugin relance la commande après l'arrêt).">i</span>
         </div>
         <div class="card">
           <div class="card-title">État du serveur</div>
@@ -148,7 +149,6 @@
             <div class="srv-meta-item"><span class="srv-meta-label">PID</span><span class="srv-meta-val" id="srv-pid">—</span></div>
             <div class="srv-meta-item"><span class="srv-meta-label">Uptime</span><span class="srv-meta-val" id="srv-uptime">—</span></div>
           </div>
-          <p class="hint">Arrêt / redémarrage : <code>stop</code> via le plugin. Démarrage : <code>start-cmd</code> dans <code>plugins/McPanelConnector/config.yml</code>.</p>
         </div>
       </section>
       <section id="page-settings" hidden>
