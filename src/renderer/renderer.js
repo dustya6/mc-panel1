@@ -1605,10 +1605,14 @@ async function refreshPlayers() {
         li.addEventListener('click', () => openModal(p.name));
         playersOnlineEl.appendChild(li);
       }
-      const wl = plist.filter((p) => p.whitelisted).map((p) => p.name);
-      whitelistStatusEl.textContent = wl.length ? '' : 'ajoute un pseudo ci-dessous (whitelist add)';
+      // whitelist COMPLÈTE via le plugin (y compris hors ligne), pas seulement les joueurs en ligne
+      const wlRes = await pluginApi('/api/whitelist').catch(() => null);
+      let wl = (wlRes && Array.isArray(wlRes.whitelisted)) ? wlRes.whitelisted.slice() : plist.filter((p) => p.whitelisted).map((p) => p.name);
+      whitelistStatusEl.textContent = (wlRes && wlRes.enabled === false)
+        ? '⚠ whitelist désactivée (white-list=false dans server.properties)'
+        : (wl.length ? '' : 'activée, vide — ajoute un pseudo ci-dessous');
       whitelistListEl.innerHTML = '';
-      if (!wl.length) whitelistListEl.innerHTML = '<li class="muted">Aucun joueur en ligne n’est whitelafé</li>';
+      if (!wl.length) whitelistListEl.innerHTML = '<li class="muted">Aucun joueur whitelafé</li>';
       for (const n of wl) {
         const li = document.createElement('li');
         li.className = 'player-action';

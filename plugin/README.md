@@ -56,7 +56,7 @@ start-cmd: ""          # ex : java -Xms4G -Xmx4G -jar paper-26.2.jar --nogui  (b
 - `GET /api/status` — joueurs, TPS, CPU/RAM/disque, uptime, liste joueurs
 - `GET /api/logs?n=200` / `GET /api/events?n=100` — logs et événements récents
 - `POST /api/command {"cmd":"say hi"}` — exécute une commande console
-- `GET /api/players`, `GET /api/bans`
+- `GET /api/players`, `GET /api/bans`, `GET /api/whitelist` -> `{ok, enabled, whitelisted:[pseudo,...]}` (liste complète, même hors ligne)
 - `POST /api/player {"name":"Steve","action":"kick|ban|unban|op|deop|gamemode|tell|whitelist_add|whitelist_remove","arg":"..."}`
 - `GET /api/stats`
 - `GET /api/search?q=leon` — recherche de joueurs (usercache.json + connexions dans les logs) → `{"names":[...],"count":N}`
