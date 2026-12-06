@@ -1503,13 +1503,30 @@ input, select, textarea, .blk-tip {
 .auto-item:hover { transform: translateX(3px); border-color: var(--border-strong); }
 .news-item:hover { background: var(--panel-2); transform: translateX(2px); }
 
-/* boutons : petit lift (l'état actif reste géré par les règles existantes) */
+/* boutons : petit lift au survol, "press" au clic */
 button:hover:not(:disabled) { transform: translateY(-1px); }
-button:active:not(:disabled) { transform: translateY(0); transition-duration: .05s; }
+
+/* CLICK v10 — tout élément cliquable a un press animé (scale .96, 60 ms) */
+button:active:not(:disabled),
+.nav-btn:active,
+.server-item:active,
+.auto-item:active,
+.pal-block:active,
+.auto-block:active,
+.plug-row:active,
+.pl:active,
+.news-item:active,
+.chart-btn:active,
+.set-btn:active,
+.hm-cell:active,
+.type-btn:active,
+.set-row button:active {
+  transform: scale(.96);
+  transition-duration: .06s;
+}
 
 /* blocs de l'éditeur d'automatisations + palette */
 .pal-block:hover, .auto-block:hover { transform: translateY(-1px); border-color: var(--accent); }
-.pal-block:active, .auto-block:active { transform: translateY(0) scale(.99); }
 
 /* lignes de plugins / joueurs */
 .plug-row:hover, .pl:hover { background: var(--panel-2); border-color: var(--border-strong); }
