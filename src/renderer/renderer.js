@@ -49,6 +49,7 @@ const newsDot = document.getElementById('news-dot');
 const settingsStatusEl = document.getElementById('settings-status');
 const srvCtlStatus = document.getElementById('srv-ctl-status');
 const srvStateEl = document.getElementById('srv-state');
+const srvDotEl = document.getElementById('srv-dot');
 const srvUptimeEl = document.getElementById('srv-uptime');
 const srvPidEl = document.getElementById('srv-pid');
 const srvDirEl = document.getElementById('srv-dir');
@@ -230,6 +231,7 @@ function field(id) {
 }
 
 function isPlug(s) { return Boolean(s && (s.type === 'plugin' || s.hasApiKey)); }
+function setSrvDot(ok) { if (srvDotEl) srvDotEl.className = 'dot ' + (ok ? 'ok' : 'err'); }
 async function pluginApi(path, method, body) {
   const r = await window.api.pluginCall({ id: currentServer.id, path, method: method || 'GET', body });
   if (!r || !r.ok) throw new Error((r && r.error) || 'plugin injoignable');
@@ -2103,11 +2105,13 @@ async function loadServerCtl() {
       srvRunning = true;
       if (srvDirEl) srvDirEl.textContent = `Plugin MC-Panel sur le port ${currentServer.pluginPort || 25576}`;
       if (srvStateEl) srvStateEl.textContent = 'Serveur en ligne (vu par le plugin).';
+      setSrvDot(true);
       if (srvPidEl) srvPidEl.textContent = 'PID : — (géré par le serveur)';
       if (srvUptimeEl) srvUptimeEl.textContent = `Uptime : ${fmtUptime(Number(st.uptimeSec) || 0)}`;
     } catch (err) {
       srvRunning = false;
       if (srvStateEl) srvStateEl.textContent = `Hors ligne / plugin injoignable : ${err.message}`;
+      setSrvDot(false);
       if (srvPidEl) srvPidEl.textContent = 'PID : —';
       if (srvUptimeEl) srvUptimeEl.textContent = 'Uptime : —';
     }
@@ -2122,16 +2126,19 @@ async function loadServerCtl() {
     res = await window.api.sshExec(currentServer.id, cmd);
   } catch (err) {
     if (srvStateEl) srvStateEl.textContent = `Erreur SSH : ${err.message}`;
+    setSrvDot(false);
     return;
   }
   if (res.error) {
     if (srvStateEl) srvStateEl.textContent = `Erreur SSH : ${res.error}`;
+    setSrvDot(false);
     return;
   }
   const out = (res.out || '').trim();
   if (out === 'STOPPED' || !out) {
     srvRunning = false;
     if (srvStateEl) srvStateEl.textContent = 'Processus du serveur arrêté (hors ligne).';
+    setSrvDot(false);
     if (srvPidEl) srvPidEl.textContent = 'PID : —';
     if (srvUptimeEl) srvUptimeEl.textContent = 'Uptime : —';
   } else {
@@ -2139,6 +2146,7 @@ async function loadServerCtl() {
     const m = out.match(/PID=(\d+)/);
     const sec = Number(out.split('\n').pop());
     if (srvStateEl) srvStateEl.textContent = 'Processus du serveur en cours d\u2019exécution.';
+    setSrvDot(true);
     if (srvPidEl) srvPidEl.textContent = `PID : ${m ? m[1] : '?'}`;
     if (srvUptimeEl) srvUptimeEl.textContent = `Uptime : ${fmtUptime(sec)}`;
   }

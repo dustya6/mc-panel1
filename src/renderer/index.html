@@ -142,11 +142,13 @@
         </div>
         <div class="card">
           <div class="card-title">État du serveur</div>
-          <p id="srv-state" class="hint">…</p>
-          <p id="srv-dir" class="hint"></p>
-          <p id="srv-pid" class="hint"></p>
-          <p id="srv-uptime" class="hint"></p>
-          <p class="hint">Arrêter / Redémarrer envoient <code>stop</code> (via le plugin en mode appairé, ou RCON). Démarrer exécute la « commande de démarrage » (Mes serveurs en SSH, ou <code>start-cmd</code> dans la config du plugin).</p>
+          <div class="srv-state-row"><span class="dot" id="srv-dot"></span><span id="srv-state">…</span></div>
+          <div class="srv-meta">
+            <div class="srv-meta-item"><span class="srv-meta-label">Connexion</span><span class="srv-meta-val" id="srv-dir">—</span></div>
+            <div class="srv-meta-item"><span class="srv-meta-label">PID</span><span class="srv-meta-val" id="srv-pid">—</span></div>
+            <div class="srv-meta-item"><span class="srv-meta-label">Uptime</span><span class="srv-meta-val" id="srv-uptime">—</span></div>
+          </div>
+          <p class="hint">Arrêt / redémarrage : <code>stop</code> via le plugin. Démarrage : <code>start-cmd</code> dans <code>plugins/McPanelConnector/config.yml</code>.</p>
         </div>
       </section>
       <section id="page-settings" hidden>

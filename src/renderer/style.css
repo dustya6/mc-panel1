@@ -1552,3 +1552,15 @@ input:hover, select:hover, textarea:hover { border-color: var(--border-strong); 
 
 /* console : le champ de commande reste épinglé en bas de la carte */
 #console-form { position: sticky; bottom: 0; z-index: 5; background: var(--panel); padding-top: 10px; }
+
+/* ============================================================
+   PAGE SERVEUR v11 — état propre : pastille + tuiles méta
+   ============================================================ */
+.srv-state-row { display: flex; align-items: center; gap: 10px; font-size: 15px; margin: 4px 0 16px; }
+.srv-state-row .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+.srv-state-row .dot.ok { background: var(--ok); }
+.srv-state-row .dot.err { background: var(--danger); }
+.srv-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.srv-meta-item { border: 1px solid var(--border); padding: 10px 12px; }
+.srv-meta-label { display: block; font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); margin-bottom: 5px; }
+.srv-meta-val { font-family: var(--mono); font-size: 13px; color: var(--text); word-break: break-all; }
