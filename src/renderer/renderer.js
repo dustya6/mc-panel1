@@ -27,8 +27,13 @@ const pageServer = document.getElementById('page-server');
 const pageSettings = document.getElementById('page-settings');
 const pageNews = document.getElementById('page-news');
 const pagePlugins = document.getElementById('page-plugins');
-const plugPlatformEl = document.getElementById('plug-platform');
+const plugPlatformBtn = document.getElementById('plug-platform-btn');
+const plugPlatformMenu = document.getElementById('plug-platform-menu');
+const plugVersionBtn = document.getElementById('plug-version-btn');
+const plugVersionMenu = document.getElementById('plug-version-menu');
 const plugVersionEl = document.getElementById('plug-version');
+let plugPlatformValue = 'paper';
+const PLATFORMS = { paper: 'Paper / Purpur', purpur: 'Paper / Purpur', spigot: 'Spigot', fabric: 'Fabric', quilt: 'Quilt', forge: 'Forge', neoforge: 'NeoForge', velocity: 'Velocity', bungeecord: 'BungeeCord', waterfall: 'Waterfall', folia: 'Folia', sponge: 'Sponge' };
 const plugSavedEl = document.getElementById('plug-saved');
 const plugForm = document.getElementById('plug-form');
 const plugQEl = document.getElementById('plug-q');
@@ -2390,11 +2395,11 @@ async function autoFillPlatform(versionStr) {
 }
 
 async function fillPluginFields() {
-  if (!plugPlatformEl || !plugVersionEl) return;
+  if (!plugVersionEl) return;
   const p = (await window.api.getSetting('plugPlatform')) || 'paper';
   const v = (await window.api.getSetting('plugVersion')) || '';
-  const hasOpt = Array.from(plugPlatformEl.options || []).some((o) => o.value === p);
-  plugPlatformEl.value = hasOpt ? p : 'paper';
+  plugPlatformValue = PLATFORMS[p] ? p : 'paper';
+  if (plugPlatformBtn) plugPlatformBtn.textContent = (PLATFORMS[plugPlatformValue] || p) + ' ▾';
   plugVersionEl.value = v;
 }
 
@@ -2405,16 +2410,58 @@ function showPlugSaved() {
   plugSavedTimer = setTimeout(() => { plugSavedEl.hidden = true; plugSavedTimer = null; }, 2000);
 }
 
+function closePlugMenus() { if (plugPlatformMenu) plugPlatformMenu.hidden = true; if (plugVersionMenu) plugVersionMenu.hidden = true; }
+
+function buildPlatformMenu() {
+  if (!plugPlatformMenu) return;
+  plugPlatformMenu.innerHTML = '';
+  for (const val of Object.keys(PLATFORMS)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'plug-menu-item' + (val === plugPlatformValue ? ' sel' : '');
+    b.textContent = PLATFORMS[val];
+    b.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      plugPlatformValue = val;
+      if (plugPlatformBtn) plugPlatformBtn.textContent = PLATFORMS[val] + ' ▾';
+      await window.api.setSetting('plugPlatform', val);
+      showPlugSaved();
+      closePlugMenus();
+      buildPlatformMenu();
+      await loadPlugVersions();
+      doPluginSearch(plugQEl ? plugQEl.value.trim() : '');
+    });
+    plugPlatformMenu.appendChild(b);
+  }
+}
+
 async function loadPlugVersions() {
-  const dl = document.getElementById('plug-versions');
-  if (!dl || !plugPlatformEl) return;
+  if (!plugVersionMenu) return;
   try {
-    const r = await window.api.pluginsVersions(plugPlatformEl.value);
-    dl.innerHTML = '';
-    for (const v of (r && r.versions) || []) {
-      const o = document.createElement('option');
-      o.value = v;
-      dl.appendChild(o);
+    const r = await window.api.pluginsVersions(plugPlatformValue);
+    plugVersionMenu.innerHTML = '';
+    const vs = (r && r.versions) || [];
+    if (!vs.length) {
+      const p = document.createElement('p');
+      p.className = 'muted';
+      p.textContent = 'Aucune version trouvée — tape la tienne à la main.';
+      plugVersionMenu.appendChild(p);
+      return;
+    }
+    for (const v of vs) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'plug-menu-item' + (plugVersionEl && plugVersionEl.value.trim() === v ? ' sel' : '');
+      b.textContent = v;
+      b.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (plugVersionEl) plugVersionEl.value = v;
+        await window.api.setSetting('plugVersion', v);
+        showPlugSaved();
+        closePlugMenus();
+        doPluginSearch(plugQEl ? plugQEl.value.trim() : '');
+      });
+      plugVersionMenu.appendChild(b);
     }
   } catch {}
 }
@@ -2424,12 +2471,24 @@ async function initPluginsPage() {
   await loadPlugVersions();
   if (!pluginsInitDone) {
     pluginsInitDone = true;
-    if (plugPlatformEl) plugPlatformEl.addEventListener('change', async () => {
-      await window.api.setSetting('plugPlatform', plugPlatformEl.value);
-      showPlugSaved();
-      await loadPlugVersions();
-      doPluginSearch(plugQEl ? plugQEl.value.trim() : '');
-    });
+    if (plugPlatformBtn && plugPlatformMenu) {
+      buildPlatformMenu();
+      plugPlatformBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const wasOpen = !plugPlatformMenu.hidden;
+        closePlugMenus();
+        if (!wasOpen) plugPlatformMenu.hidden = false;
+      });
+    }
+    if (plugVersionBtn && plugVersionMenu) {
+      plugVersionBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const wasOpen = !plugVersionMenu.hidden;
+        closePlugMenus();
+        if (!wasOpen) { await loadPlugVersions(); plugVersionMenu.hidden = false; }
+      });
+    }
+    document.addEventListener('click', () => closePlugMenus());
     if (plugVersionEl) plugVersionEl.addEventListener('change', async () => {
       await window.api.setSetting('plugVersion', plugVersionEl.value.trim());
       showPlugSaved();
@@ -2453,7 +2512,7 @@ function fmtCount(n) {
 
 async function doPluginSearch(query) {
   if (!plugResultsEl) return;
-  const platform = plugPlatformEl ? plugPlatformEl.value : 'paper';
+  const platform = plugPlatformValue;
   const version = plugVersionEl ? plugVersionEl.value.trim() : '';
   plugResultsEl.innerHTML = '';
   const loading = document.createElement('p');

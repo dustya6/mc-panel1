@@ -1590,3 +1590,23 @@ input:hover, select:hover, textarea:hover { border-color: var(--border-strong); 
 select option { background: var(--panel-2); color: var(--text); }
 select option:hover { background: var(--panel-3); }
 select option:checked { background: var(--accent); color: var(--accent-ink); }
+
+/* v18 : menus déroulants custom (le <select> natif Windows rend blanc sur blanc en popup) */
+.plug-sel-wrap { position: relative; display: flex; gap: 6px; align-items: center; }
+.plug-sel-wrap.grow { flex: 1; min-width: 0; }
+.plug-sel-wrap.grow input { flex: 1; margin-top: 5px; }
+.plug-select-btn { width: auto; white-space: nowrap; margin-top: 5px; }
+.plug-select-btn.caret { padding: 10px 12px; font-family: var(--mono); }
+.plug-menu {
+  position: absolute; top: calc(100% + 4px); left: 0; min-width: 100%; max-width: 320px;
+  max-height: 260px; overflow-y: auto; background: var(--panel-2);
+  border: 1px solid var(--border-strong); z-index: 90; padding: 4px;
+}
+.plug-menu-item {
+  display: block; width: 100%; text-align: left; padding: 8px 10px;
+  background: transparent; border: none; border-radius: 0;
+  color: var(--text); font-size: 13px; font-family: var(--sans); cursor: pointer;
+}
+.plug-menu button.plug-menu-item:hover { background: var(--panel-3); transform: none; }
+.plug-menu-item.sel { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.plug-menu .muted { padding: 8px 10px; }
