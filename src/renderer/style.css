@@ -1572,7 +1572,7 @@ input:hover, select:hover, textarea:hover { border-color: var(--border-strong); 
    et PLUS les coins verts en équerre (style HUD) hors modales.
    ============================================================ */
 .card:not(.modal-box):not(.form-card) {
-  border-radius: 10px;
+  border-radius: 0; /* v16 : cartes carrees */
   background: var(--panel);
   border: 1px solid var(--border);
 }
@@ -1581,4 +1581,7 @@ input:hover, select:hover, textarea:hover { border-color: var(--border-strong); 
 .card:not(.modal-box):not(.form-card) > .card-title { margin-bottom: 14px; }
 
 /* KPI : tuiles sobres (fond panneau, filet, pas de gros cadre) */
-.card.kpi:not(.modal-box) { border-radius: 10px; }
+.card.kpi:not(.modal-box) { border-radius: 0; /* v16 : cartes carrees */ }
+
+/* v16 : modales et formulaire d'appairage carrés eux aussi */
+.card.modal-box, .card.form-card { border-radius: 0; }
