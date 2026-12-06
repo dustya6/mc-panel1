@@ -258,7 +258,7 @@ public class McPanelConnector extends JavaPlugin implements Listener {
             if (path.equals("/api/plugins")) return sendJson(ex, 200, sync(() -> {
                 JsonObject o = ok();
                 JsonArray arr = new JsonArray();
-                File pdir = new File(getDataFolder().getParentFile(), "plugins");
+                File pdir = pluginsDir();
                 File[] fs = pdir.listFiles((d, n) -> n.endsWith(".jar"));
                 if (fs != null) for (File f : fs) {
                     JsonObject p = new JsonObject();
@@ -282,7 +282,7 @@ public class McPanelConnector extends JavaPlugin implements Listener {
                 String fileName = req.has("fileName") ? req.get("fileName").getAsString() : "";
                 if (!fileName.matches("[A-Za-z0-9._-]+\\.jar") || fileName.equals("McPanelConnector.jar")) return sendJson(ex, 400, err("fileName invalide"));
                 return sendJson(ex, 200, sync(() -> {
-                    File f = new File(getDataFolder().getParentFile(), "plugins/" + fileName);
+                    File f = new File(pluginsDir(), fileName);
                     boolean existed = f.exists();
                     if (existed) f.delete();
                     JsonObject o = ok();
@@ -543,7 +543,7 @@ public class McPanelConnector extends JavaPlugin implements Listener {
     }
 
     private JsonObject installPlugin(String url, String fileName) {
-        File pdir = new File(getDataFolder().getParentFile(), "plugins");
+        File pdir = pluginsDir();
         File out = new File(pdir, fileName);
         try {
             URL u = new URL(url);
@@ -726,6 +726,10 @@ public class McPanelConnector extends JavaPlugin implements Listener {
     }
 
     /* ---------------- démarrage / redémarrage depuis le plugin (start-cmd dans config.yml) ---------------- */
+    // getDataFolder() est RELATIF (plugins/McPanelConnector) : toujours passer par getAbsoluteFile() (cwd = racine du serveur)
+    private File serverDir() { return getDataFolder().getAbsoluteFile().getParentFile().getParentFile(); }
+    private File pluginsDir() { return new File(serverDir(), "plugins"); }
+
     private static String shQuote(String s) { return "'" + String.valueOf(s).replace("'", "'\\''") + "'"; }
 
     // start : lance start-cmd maintenant ; restart : watchdog qui attend la mort du JVM courant puis lance start-cmd, puis /stop
@@ -737,7 +741,7 @@ public class McPanelConnector extends JavaPlugin implements Listener {
         }
         // SPAWN SYNCHRONE, AVANT le /stop : une tâche async du scheduler ne tournerait plus
         // une fois l'arrêt lancé -> le watchdog ne serait jamais créé
-        final File dir = getDataFolder().getAbsoluteFile().getParentFile().getParentFile(); // racine du serveur (getDataFolder() est relatif -> getAbsoluteFile() désormais résolu via le cwd)
+        final File dir = serverDir(); // racine du serveur (getDataFolder() est relatif -> getAbsoluteFile() désormais résolu via le cwd)
         final long pid = ProcessHandle.current().pid();
         final String cmd = startCmd.trim();
         try {
