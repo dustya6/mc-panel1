@@ -1537,6 +1537,7 @@ input:hover, select:hover, textarea:hover { border-color: var(--border-strong); 
    ============================================================ */
 .page-bar {
   position: sticky; top: 0; z-index: 40;
+  padding-right: 26px; /* laisse la place au picto info "i" en haut à droite */
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
   padding: 8px 2px 12px; margin: -8px 0 16px;
   background: var(--bg);
