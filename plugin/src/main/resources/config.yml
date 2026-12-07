@@ -2,6 +2,6 @@
 port: 25576            # port de l'API HTTP du plugin
 bind: 0.0.0.0          # adresse d'écoute (laisser 0.0.0.0)
 public-host: ""        # IP/domaine PUBLIC du serveur (ex: "62.220.136.19") - si vide = 127.0.0.1 et les codes /code seront inutilisables depuis un autre PC
-pair-server: "http://62.220.136.19:8787"   # serveur d'appariement (licences + /code)
+pair-server: "https://dustysmp.tirgroupe.ch"   # serveur d'appariement (licences + /code) — HTTPS   # serveur d'appariement (licences + /code)
 api-key: ""            # vide = générée automatiquement au 1er démarrage (ne pas partager)
 start-cmd: ""          # commande pour (re)démarrer le serveur depuis l'appli (boutons Démarrer/Redémarrer), ex : java -Xms4G -Xmx4G -jar paper-26.2.jar --nogui
