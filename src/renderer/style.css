@@ -1610,3 +1610,16 @@ select option:checked { background: var(--accent); color: var(--accent-ink); }
 .plug-menu button.plug-menu-item:hover { background: var(--panel-3); transform: none; }
 .plug-menu-item.sel { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
 .plug-menu .muted { padding: 8px 10px; }
+
+/* v24 : puces plateforme — style SOLIDE et prioritaire (fond plein, bord hairline, carré) */
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-row .chip {
+  padding: 8px 13px; font-size: 12.5px; font-family: var(--sans);
+  background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+  border-radius: 0; cursor: pointer;
+}
+.chip-row .chip:hover { border-color: var(--accent); transform: none; }
+.chip-row .chip:active { transform: scale(.96); }
+.chip-row .chip.sel { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.plug-sel-block { margin-top: 14px; }
+.plug-label { display: block; font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); margin-bottom: 7px; }
