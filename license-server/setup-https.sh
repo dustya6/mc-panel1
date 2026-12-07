@@ -1,27 +1,44 @@
 #!/usr/bin/env bash
-# MC Panel — passe le serveur de licences en HTTPS (nginx + Let's Encrypt, gratuit).
-# Usage :  sudo ./setup-https.sh licence.ton-domaine.ch
-# Prérequis : le DNS du domaine doit pointer sur l'IP de ce VPS (A record -> 62.220.136.19).
+# MC Panel — HTTPS pour le serveur de licences (nginx + Let's Encrypt, gratuit).
+# Utilise un SOUS-DOMAINE dédié (ex: licence.dustysmp.tirgroupe.ch) pour ne pas
+# toucher au site existant sur le domaine racine.
+# Usage :  sudo ./setup-https.sh licence.dustysmp.tirgroupe.ch
+# Prérequis : un enregistrement DNS A pour ce sous-domaine -> IP du VPS (62.220.136.19).
 set -euo pipefail
 
 DOMAIN="${1:-}"
 if [ -z "$DOMAIN" ]; then
-  echo "Usage: sudo ./setup-https.sh <sous-domaine>   ex: sudo ./setup-https.sh licence.ton-domaine.ch"
+  echo "Usage: sudo ./setup-https.sh <sous-domaine>   ex: sudo ./setup-https.sh licence.dustysmp.tirgroupe.ch"
   exit 1
 fi
 
 echo "==> Domaine : $DOMAIN"
-echo "==> Vérifie que $DOMAIN pointe bien sur cette machine :  dig +short $DOMAIN"
+echo "==> IP résolue : $(dig +short $DOMAIN | tr '\n' ' ')  (doit contenir 62.220.136.19)"
 
-# 1) paquets
 sudo apt-get update -y
 sudo apt-get install -y nginx certbot python3-certbot-nginx
 
-# 2) config nginx : 443 -> 127.0.0.1:8787 (le serveur python reste en HTTP local)
-cat > "/etc/nginx/sites-available/licence" <<EOF
+# 1) bloc port 80 uniquement (pour le challenge ACME) — on ne touche à aucun autre site
+cat > "/etc/nginx/sites-available/mcpanel-licence" <<EOF
 server {
     listen 80;
     server_name $DOMAIN;
+    location /.well-known/acme-challenge/ { root /var/www/html; }
+    location / { return 301 https://\$host\$request_uri; }
+}
+EOF
+sudo ln -sf /etc/nginx/sites-available/mcpanel-licence /etc/nginx/sites-enabled/mcpanel-licence
+sudo nginx -t && sudo systemctl reload nginx
+
+# 2) certificat Let's Encrypt (sans toucher à la config nginx)
+sudo certbot certonly --webroot -w /var/www/html -d "$DOMAIN" --non-interactive --agree-tos -m "admin@$DOMAIN" --keep-until-expiring
+
+# 3) bloc 443 avec proxy vers le serveur python (local 127.0.0.1:8787)
+cat > "/etc/nginx/sites-available/mcpanel-licence" <<EOF
+server {
+    listen 80;
+    server_name $DOMAIN;
+    location /.well-known/acme-challenge/ { root /var/www/html; }
     location / { return 301 https://\$host\$request_uri; }
 }
 server {
@@ -38,20 +55,10 @@ server {
     }
 }
 EOF
-sudo ln -sf /etc/nginx/sites-available/licence /etc/nginx/sites-enabled/licence
-sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t && sudo systemctl reload nginx
 
-# 3) certificat Let's Encrypt (renouvellement auto)
-sudo certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "admin@$DOMAIN" || \
-  sudo certbot certonly --webroot -w /var/www/html -d "$DOMAIN" --non-interactive --agree-tos -m "admin@$DOMAIN"
-
-# 4) pare-feu
 sudo ufw allow 443/tcp
 
 echo
 echo "==> OK. Teste :  curl -s https://$DOMAIN/health   (doit répondre {\"ok\": true})"
-echo "==> Ensuite, mets à jour les URL dans le code :"
-echo "    - src/main.js : LICENSE_API = 'https://$DOMAIN'"
-echo "    - plugin config.yml : pair-server: \"https://$DOMAIN\""
-echo "    puis rebuild appli + plugin et redéploie."
+echo "==> Mets à jour ensuite : LICENSE_API (src/main.js) et pair-server (config plugin) -> https://$DOMAIN"
