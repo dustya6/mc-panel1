@@ -1,64 +1,45 @@
 #!/usr/bin/env bash
-# MC Panel — HTTPS pour le serveur de licences (nginx + Let's Encrypt, gratuit).
-# Utilise un SOUS-DOMAINE dédié (ex: licence.dustysmp.tirgroupe.ch) pour ne pas
-# toucher au site existant sur le domaine racine.
-# Usage :  sudo ./setup-https.sh licence.dustysmp.tirgroupe.ch
-# Prérequis : un enregistrement DNS A pour ce sous-domaine -> IP du VPS (62.220.136.19).
+# MC Panel — HTTPS pour le serveur de licences via CADDY (déjà installé sur le VPS,
+# il gère les certificats Let's Encrypt tout seul).
+# Usage :  sudo ./setup-https.sh [licence.dustysmp.tirgroupe.ch]
+# Prérequis : enregistrement DNS A  licence.dustysmp.tirgroupe.ch -> 62.220.136.19
 set -euo pipefail
 
-DOMAIN="${1:-}"
-if [ -z "$DOMAIN" ]; then
-  echo "Usage: sudo ./setup-https.sh <sous-domaine>   ex: sudo ./setup-https.sh licence.dustysmp.tirgroupe.ch"
-  exit 1
-fi
+DOMAIN="${1:-licence.dustysmp.tirgroupe.ch}"
+CADDYFILE="${CADDYFILE:-/etc/caddy/Caddyfile}"
 
 echo "==> Domaine : $DOMAIN"
-echo "==> IP résolue : $(dig +short $DOMAIN | tr '\n' ' ')  (doit contenir 62.220.136.19)"
+IP="$(dig +short "$DOMAIN" | tail -1)"
+echo "==> DNS : $DOMAIN -> ${IP:-RIEN}  (il faut 62.220.136.19, crée l'enregistrement A d'abord)"
 
-sudo apt-get update -y
-sudo apt-get install -y nginx certbot python3-certbot-nginx
+# nettoyer un éventuel résidu de l'ancienne version (nginx)
+sudo rm -f /etc/nginx/sites-enabled/mcpanel-licence /etc/nginx/sites-enabled/licence 2>/dev/null || true
 
-# 1) bloc port 80 uniquement (pour le challenge ACME) — on ne touche à aucun autre site
-cat > "/etc/nginx/sites-available/mcpanel-licence" <<EOF
-server {
-    listen 80;
-    server_name $DOMAIN;
-    location /.well-known/acme-challenge/ { root /var/www/html; }
-    location / { return 301 https://\$host\$request_uri; }
+# ajouter le bloc de site Caddy (reverse proxy vers le serveur python en local)
+if ! grep -q "$DOMAIN" "$CADDYFILE" 2>/dev/null; then
+  sudo tee -a "$CADDYFILE" > /dev/null <<EOF
+
+$DOMAIN {
+    reverse_proxy 127.0.0.1:8787
 }
 EOF
-sudo ln -sf /etc/nginx/sites-available/mcpanel-licence /etc/nginx/sites-enabled/mcpanel-licence
-sudo nginx -t && sudo systemctl reload nginx
+  echo "==> bloc ajouté à $CADDYFILE"
+else
+  echo "==> bloc déjà présent dans $CADDYFILE"
+fi
 
-# 2) certificat Let's Encrypt (sans toucher à la config nginx)
-sudo certbot certonly --webroot -w /var/www/html -d "$DOMAIN" --non-interactive --agree-tos -m "admin@$DOMAIN" --keep-until-expiring
+# recharger Caddy (il émet le certificat Let's Encrypt à la première requête HTTPS)
+sudo systemctl reload caddy 2>/dev/null || sudo caddy reload --config "$CADDYFILE" --adapter caddyfile
 
-# 3) bloc 443 avec proxy vers le serveur python (local 127.0.0.1:8787)
-cat > "/etc/nginx/sites-available/mcpanel-licence" <<EOF
-server {
-    listen 80;
-    server_name $DOMAIN;
-    location /.well-known/acme-challenge/ { root /var/www/html; }
-    location / { return 301 https://\$host\$request_uri; }
-}
-server {
-    listen 443 ssl;
-    server_name $DOMAIN;
-    ssl_certificate     /etc/letsencrypt/live/$DOMAIN/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/$DOMAIN/privkey.pem;
-    location / {
-        proxy_pass http://127.0.0.1:8787;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto https;
-    }
-}
-EOF
-sudo nginx -t && sudo systemctl reload nginx
+# le serveur de licences n'écoute plus que en local
+pkill -f "license_server.py run" 2>/dev/null || true
+sleep 1
+cd "$(dirname "$0")"
+nohup python3 license_server.py run --port 8787 --host 127.0.0.1 > lic.log 2>&1 &
+sleep 1
+sudo ufw delete allow 8787/tcp 2>/dev/null || true   # 8787 plus exposé de l'extérieur
 
-sudo ufw allow 443/tcp
-
-echo
-echo "==> OK. Teste :  curl -s https://$DOMAIN/health   (doit répondre {\"ok\": true})"
-echo "==> Mets à jour ensuite : LICENSE_API (src/main.js) et pair-server (config plugin) -> https://$DOMAIN"
+echo "==> test local : $(curl -s http://127.0.0.1:8787/health)"
+sleep 4
+echo "==> test HTTPS : $(curl -s "https://$DOMAIN/health")"
+echo "==> OK si les deux répondent {\"ok\": true}. Le certificat est émis automatiquement par Caddy."
