@@ -10,7 +10,7 @@ const { Client } = require('ssh2');
 
 let mainWindow = null;
 const logStreams = new Map();
-const BUILD = 'plugin-v20';
+const BUILD = 'plugin-v21';
 
 // ---- Licence (niveau 2 : activation en ligne sur NOTRE serveur) ----
 // REMPLACE par l'URL HTTPS de ton serveur de licences avant la vraie vente
@@ -28,10 +28,16 @@ function loadLicense() {
 }
 // Empreinte du PC (hostname + MACs + plateforme), hachée — envoyée au serveur de licences
 function hwid() {
-  const macs = Object.values(os.networkInterfaces()).flat()
-    .filter((b) => b && b.mac && b.mac !== '00:00:00:00:00:00')
-    .map((b) => b.mac).sort().join(',');
-  return crypto.createHash('sha256').update(os.hostname() + '|' + macs + '|' + os.platform() + '|' + os.arch()).digest('hex');
+  // Cartes virtuelles exclues (leur presence varie selon les reboots/services -> hwid instable)
+  const VIRT = /^(lo|vmware|virtualbox|hyper-v|veth|vethernet|bluetooth|bnep|docker|br-|vbr|zerotier|tailscale|wg|utun|tun|tap|ppp|wan miniport|loopback|isatap)/i;
+  const macs = Object.entries(os.networkInterfaces())
+    .flatMap(([name, list]) => (list || []).map((b) => ({ name, b })))
+    .filter(({ name, b }) => b && !b.internal && b.mac && b.mac !== '00:00:00:00:00:00' && !VIRT.test(name))
+    .map(({ b }) => b.mac.toLowerCase())
+    .sort().join(',');
+  // si aucune carte physique (VM sans NIC bridgee) : repli stable sur hostname+plateforme
+  const base = os.hostname() + '|' + (macs || 'no-physical-nic') + '|' + os.platform() + '|' + os.arch();
+  return crypto.createHash('sha256').update(base).digest('hex');
 }
 function licensed() {
   try {
@@ -65,8 +71,13 @@ async function licenseVerifyOnline() {
       return true;
     }
     if (r && r.ok === false) {
-      try { fs.unlinkSync(licenseFile()); } catch { }
-      debugLog('licence invalide/révoquée côté serveur -> supprimée');
+      // on ne supprime le fichier que si la clé est RÉVOQUÉE ; "non active sur ce PC" = hwid a changé -> on garde le fichier, l'UI demandera la clé
+      if (/r[ée]voqu/i.test(String(r.error || ''))) {
+        try { fs.unlinkSync(licenseFile()); } catch { }
+        debugLog('licence révoquée côté serveur -> supprimée');
+      } else {
+        debugLog('verify: non active sur ce PC (' + String(r.error || '') + ') — fichier gardé');
+      }
       return false;
     }
     return licensed(); // serveur injoignable : on garde la grâce hors ligne
