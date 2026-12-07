@@ -254,6 +254,7 @@ function formData() {
       rconPort: '',
       password: '',
       pluginPort: field('f-plugin-port') || '25576',
+      pluginHttps: !!(document.getElementById('f-plugin-https') && document.getElementById('f-plugin-https').checked),
       code: field('f-code'),
       apiKey: pendingPairKey || '',
       sshPort: '',
@@ -324,6 +325,7 @@ async function doConnect() {
     data.name = field('f-name');
     data.host = field('f-host');
     data.pluginPort = field('f-plugin-port') || '25576';
+    data.pluginHttps = !!(document.getElementById('f-plugin-https') && document.getElementById('f-plugin-https').checked);
     data.apiKey = pendingPairKey;
     testResultEl.textContent = 'Code OK — connexion au plugin du serveur...';
     const res = await window.api.testServer(data);
@@ -1355,6 +1357,7 @@ async function selectServer(s) {
   document.getElementById('f-start-cmd').value = s.startCmd || '';
   const fpp = document.getElementById('f-plugin-port');
   if (fpp) fpp.value = s.pluginPort || 25576;
+  const fh = document.getElementById('f-plugin-https'); if (fh) fh.checked = !!s.pluginHttps;
   applyFormType(s.type || 'vps');
   const plug = isPlug(s);
   const noRcon = (s.type === 'aternos') || (!s.hasPassword && !plug);
@@ -1654,7 +1657,7 @@ async function refreshPlayers() {
       searchStatus.textContent = 'Recherche : via le plugin (usercache + logs du serveur).';
       searchResults.innerHTML = '';
     } catch (err) {
-      playersOnlineEl.innerHTML = `<li class="muted error">${err.message}</li>`;
+      playersOnlineEl.innerHTML = `<li class="muted error">${escapeHtml(String((err && err.message) || err))}</li>`;
     }
     return;
   }
@@ -1733,7 +1736,7 @@ async function refreshPlayers() {
       banListEl.appendChild(li);
     }
   } catch (err) {
-    playersOnlineEl.innerHTML = `<li class="muted error">${err.message}</li>`;
+    playersOnlineEl.innerHTML = `<li class="muted error">${escapeHtml(String((err && err.message) || err))}</li>`;
   }
 }
 

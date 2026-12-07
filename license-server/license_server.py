@@ -11,6 +11,10 @@ Endpoints HTTP :
   POST /activate {key,hwid} -> active la clé sur ce PC (crée la clé si elle
                                existe déjà dans keys.json, sinon "inconnue")
   POST /verify   {key,hwid} -> true si la clé est active sur ce PC
+  GET  /dl?k=SECRET&f=FILE  -> sert un fichier vendu (exe/jar) UNIQUEMENT si k == MCPANEL_DL_SECRET
+  GET  /pair?code=XXXXXX    -> infos d'appairage (1 usage, 5 min) ; /pair/register (POST) côté plugin
+
+Limitation de débit par IP sur /pair, /pair/register, /activate, /verify, /dl.
 
 Commandes (CLI) :
   python3 license_server.py run [--port 8787] [--host 0.0.0.0]
@@ -27,12 +31,36 @@ import re
 import secrets
 import sys
 import threading
+import time
+from urllib.parse import urlparse, parse_qs
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KEYS_FILE = os.path.join(HERE, 'keys.json')
 PAIRS_FILE = os.path.join(HERE, 'pairs.json')  # codes /code -> infos serveur (à ne JAMAIS pousser)
 PAIR_TTL = 300  # 5 minutes
+
+# --- limitation de débit par IP (anti brute-force : /pair, /pair/register, licences, /dl) ---
+_RL = {}
+_RL_LOCK = threading.Lock()
+def rate_ok(ip, limit, window=60):
+    now = time.time()
+    with _RL_LOCK:
+        arr = [t for t in _RL.get(ip, []) if now - t < window]
+        if len(arr) >= limit:
+            _RL[ip] = arr
+            return False
+        arr.append(now)
+        _RL[ip] = arr
+        return True
+
+# --- téléchargements payants : vérifiés CÔTÉ SERVEUR (un ?k= en JS serait public) ---
+# MCPANEL_DL_SECRET : même valeur que le ?k= de l'URL de retour "succès" Worldline (back-office privé).
+# MCPANEL_DL_DIR    : dossier contenant UNIQUEMENT les fichiers à vendre (exe + jar).
+DL_SECRET = os.environ.get('MCPANEL_DL_SECRET', '')
+DL_DIR = os.environ.get('MCPANEL_DL_DIR', os.path.join(HERE, 'downloads'))
+DL_FILES = {'MC-Panel-Setup.exe', 'mc-panel-connector.jar'}
+DL_LOG = os.path.join(HERE, 'dl.log')
 KEY_RE = re.compile(r'^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$')
 ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'  # sans 0/O/1/I (évite les confusions)
 DEFAULT_MAX = 2
@@ -98,7 +126,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Access-Control-Allow-Origin', '*')
         self.send_header('Access-Control-Allow-Headers', 'Content-Type')
         self.end_headers()
-        self.wfile.write(body)
+        if self.command != 'HEAD':
+            self.wfile.write(body)
 
     def _body(self):
         try:
@@ -119,9 +148,44 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
+        ip = self.client_address[0]
+        if self.path.split('?')[0] == '/dl':
+            q = parse_qs(urlparse(self.path).query)
+            k = (q.get('k') or [''])[0]
+            f = (q.get('f') or [''])[0]
+            if not rate_ok(ip, 20):
+                return self._send(429, {'ok': False, 'error': 'Trop de tentatives.'})
+            if not DL_SECRET or k != DL_SECRET or f not in DL_FILES:
+                return self._send(403, {'ok': False, 'error': 'Téléchargement non autorisé (paiement non confirmé).'})
+            p = os.path.join(DL_DIR, f)
+            if not os.path.isfile(p):
+                return self._send(404, {'ok': False, 'error': 'Fichier absent sur le serveur.'})
+            size = os.path.getsize(p)
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/octet-stream')
+            self.send_header('Content-Disposition', 'attachment; filename="%s"' % f)
+            self.send_header('Content-Length', str(size))
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.end_headers()
+            if self.command == 'HEAD':
+                return
+            try:
+                with open(p, 'rb') as fh:
+                    while True:
+                        chunk = fh.read(256 * 1024)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                with _lock:
+                    with open(DL_LOG, 'a') as lg:
+                        lg.write('%s %s %s %d\n' % (time.strftime('%Y-%m-%d %H:%M:%S'), ip, f, size))
+            except Exception:
+                pass
+            return
         if self.path.split('?')[0] == '/pair':
-            from urllib.parse import urlparse, parse_qs
             code = (parse_qs(urlparse(self.path).query).get('code') or [''])[0].upper().strip()
+            if not rate_ok(ip, 10):
+                return self._send(429, {'ok': False, 'error': 'Trop de tentatives, réessaie dans une minute.'})
             with _lock:
                 pairs = pair_cleanup(load_pairs())
                 rec = pairs.get(code)
@@ -138,9 +202,16 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._send(404, {'ok': False, 'error': 'inconnu'})
 
+    def do_HEAD(self):
+        return self.do_GET()
+
     def do_POST(self):
         route = self.path.split('?')[0]
         data = self._body()
+        ip = self.client_address[0]
+        if route in ('/pair/register', '/activate', '/verify'):
+            if not rate_ok(ip, 30 if route == '/pair/register' else 60):
+                return self._send(429, {'ok': False, 'error': 'Trop de tentatives, réessaie dans une minute.'})
         if route == '/pair/register':
             raw = str(data.get('code') or '').strip().upper()
             code = raw if re.match(r'^[A-Z2-9]{6}$', raw) else gen_code()
@@ -244,6 +315,10 @@ def main(argv):
             keys[key]['revoked'] = True
             save_keys(keys)
         print('révoquée:', key)
+        return
+    if cmd == 'dlsecret':
+        # secret à mettre dans MCPANEL_DL_SECRET (VPS) ET dans l'URL de retour succès Worldline (?k=...)
+        print(secrets.token_hex(24))
         return
     print(__doc__)
     sys.exit(2)

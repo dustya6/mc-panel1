@@ -397,6 +397,7 @@
           <label>Port du plugin <span class="info" data-tip="Port HTTP du plugin McPanelConnector (25576 par défaut — plugins/McPanelConnector/config.yml, ligne port). Rempli automatiquement après le code.">i</span>
             <input id="f-plugin-port" type="number" value="25576" />
           </label>
+          <label><input id="f-plugin-https" type="checkbox" /> HTTPS pour l'API du plugin <span class="info" data-tip="Coche si le port du plugin est exposé en HTTPS (proxy Caddy/nginx devant le 25576, ex sur le port 443) : la clé API ne transitera plus en clair sur Internet. Voir plugin/README.md, section HTTPS.">i</span></label>
           <p class="hint">Après le code, l’adresse IP et le port sont remplis automatiquement (champ <code>public-host</code> du plugin) — tu peux les corriger si besoin. Ouvre le port 25576/tcp dans le pare-feu du serveur : <code>sudo ufw allow 25576/tcp</code>.</p>
         </div>
         <div id="vps-fields">

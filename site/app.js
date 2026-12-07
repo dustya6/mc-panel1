@@ -21,19 +21,27 @@
     }
   });
 
-  // ---- page success.html ----
+  // ---- page success.html : téléchargements vérifiés CÔTÉ SERVEUR ----
+  // Le ?k= de l'URL (posé par Worldline) n'est PAS comparé ici : on appelle /dl
+  // qui renvoie 403 si le paiement n'est pas confirmé. Le secret reste sur le VPS.
   var zone = document.getElementById('dl-zone');
   var warn = document.getElementById('dl-nonconfirme');
-  var key = typeof cfg.SUCCESS_KEY === 'string' ? cfg.SUCCESS_KEY : '';
-  var keyActive = key && key.indexOf('REMPLACE') !== 0;
   var params = null;
   try { params = new URLSearchParams(window.location.search); } catch (e) { params = null; }
-  if (zone && warn && keyActive) {
-    // La clé est configurée : on n'affiche le téléchargement que si l'URL
-    // de retour de Worldline contient ?k=... (voir README — version simple,
-    // à renforcer plus tard avec une vérification côté serveur).
-    var ok = params && params.get('k') === key;
-    if (!ok) { zone.hidden = true; warn.hidden = false; }
+  var k = params ? params.get('k') : null;
+  var dlApi = typeof cfg.DL_API === 'string' ? cfg.DL_API : '';
+  var btnExe = document.getElementById('btn-dl');
+  var btnJar = document.getElementById('btn-dl-plugin');
+  function dlUrl(f) { return dlApi + '/dl?k=' + encodeURIComponent(k || '') + '&f=' + encodeURIComponent(f); }
+  if (zone && warn) {
+    if (!k || !dlApi) { zone.hidden = true; warn.hidden = false; }
+    else {
+      if (btnExe) btnExe.setAttribute('href', dlUrl(cfg.DL_EXE || 'MC-Panel-Setup.exe'));
+      if (btnJar) btnJar.setAttribute('href', dlUrl(cfg.DL_JAR || 'mc-panel-connector.jar'));
+      fetch(dlUrl(cfg.DL_EXE || 'MC-Panel-Setup.exe'), { method: 'HEAD' }).then(function (r) {
+        if (r.status !== 200) { zone.hidden = true; warn.hidden = false; }
+      }).catch(function () { /* hors ligne : on laisse les liens, le serveur tranchera au clic */ });
+    }
   }
   // ---- clé de licence passée dans l'URL (?key=XXXX-...) ----
   var keyZone = document.getElementById('key-zone');
@@ -46,9 +54,5 @@
       keyZone.hidden = false;
       if (keyEmail) keyEmail.hidden = true;
     }
-  }
-  var dl = document.getElementById('btn-dl');
-  if (dl && typeof cfg.DOWNLOAD_FILE === 'string' && cfg.DOWNLOAD_FILE) {
-    dl.setAttribute('href', cfg.DOWNLOAD_FILE);
   }
 })();

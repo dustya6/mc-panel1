@@ -70,6 +70,7 @@ public class McPanelConnector extends JavaPlugin implements Listener {
     private final Deque<String> logBuf = new ConcurrentLinkedDeque<>();
     private final Deque<String> eventBuf = new ConcurrentLinkedDeque<>();
     private final Map<String, Auto> autos = new ConcurrentHashMap<>();
+    private final java.util.Set<String> lastDailyRun = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private int cmdCount = 0;
     private int totalDeaths = 0;
@@ -387,14 +388,14 @@ public class McPanelConnector extends JavaPlugin implements Listener {
     private static String randomToken(int n) {
         String a = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
         StringBuilder sb = new StringBuilder();
-        java.util.Random r = new java.util.Random();
+        java.security.SecureRandom r = new java.security.SecureRandom();
         for (int i = 0; i < n; i++) sb.append(a.charAt(r.nextInt(a.length())));
         return sb.toString();
     }
     private static String randomCode() {
         String a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         StringBuilder sb = new StringBuilder();
-        java.util.Random r = new java.util.Random();
+        java.security.SecureRandom r = new java.security.SecureRandom();
         for (int i = 0; i < 6; i++) sb.append(a.charAt(r.nextInt(a.length())));
         return sb.toString();
     }
@@ -701,12 +702,12 @@ public class McPanelConnector extends JavaPlugin implements Listener {
             String cmd = t.has("cmd") ? t.get("cmd").getAsString() : "";
             try {
                 if (type.equals("command") && !cmd.isEmpty()) {
-                    if (manual || shouldRunNow(t)) {
+                    if (manual || shouldRunNow(a, i, t)) {
                         autoLogLine(a.id, "CMD " + cmd);
                         Bukkit.getScheduler().runTask(this, () -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd));
                     }
                 } else if (type.equals("backup")) {
-                    if (manual || shouldRunNow(t)) {
+                    if (manual || shouldRunNow(a, i, t)) {
                         autoLogLine(a.id, "BACKUP début");
                         Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
                             String res = doBackup();
@@ -714,25 +715,45 @@ public class McPanelConnector extends JavaPlugin implements Listener {
                         });
                     }
                 } else if (type.equals("start")) {
-                    if (manual || shouldRunNow(t)) {
+                    if (manual || shouldRunNow(a, i, t)) {
                         autoLogLine(a.id, "START via control");
                         controlStart(false);
                     }
                 } else if (type.equals("restart")) {
-                    if (manual || shouldRunNow(t)) {
+                    if (manual || shouldRunNow(a, i, t)) {
                         autoLogLine(a.id, "RESTART (stop)");
                         Bukkit.getScheduler().runTask(this, () -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "stop"));
                     }
+                } else if (type.equals("stop")) {
+                    if (manual || shouldRunNow(a, i, t)) {
+                        autoLogLine(a.id, "STOP via auto");
+                        Bukkit.getScheduler().runTask(this, () -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "stop"));
+                    }
+                } else {
+                    autoLogLine(a.id, "type de tache inconnu ignore: " + type);
                 }
             } catch (Exception e) { autoLogLine(a.id, "ERR " + e.getMessage()); }
         }
     }
 
-    private boolean shouldRunNow(JsonObject t) {
+    private boolean shouldRunNow(Auto a, int idx, JsonObject t) {
         if (t.has("daily")) {
             String[] hm = t.get("daily").getAsString().split(":");
             java.util.Calendar c = java.util.Calendar.getInstance();
-            return c.get(java.util.Calendar.HOUR_OF_DAY) == Integer.parseInt(hm[0]) && c.get(java.util.Calendar.MINUTE) == Integer.parseInt(hm[1]);
+            if (c.get(java.util.Calendar.HOUR_OF_DAY) != Integer.parseInt(hm[0]) || c.get(java.util.Calendar.MINUTE) != Integer.parseInt(hm[1])) return false;
+            if (t.has("days")) { // tr_weekday : liste de jours Calendar.DAY_OF_WEEK (1=dimanche .. 7=samedi)
+                boolean dayOk = false;
+                for (int i = 0; i < t.getAsJsonArray("days").size(); i++) {
+                    if (t.getAsJsonArray("days").get(i).getAsInt() == c.get(java.util.Calendar.DAY_OF_WEEK)) { dayOk = true; break; }
+                }
+                if (!dayOk) return false;
+            }
+            // UNE SEULE fois par jour/heure (evite le double declenchement quand le tick chevauche la minute)
+            String key = a.id + "#" + idx + "#" + new java.text.SimpleDateFormat("yyyy-MM-dd").format(c.getTime());
+            if (lastDailyRun.contains(key)) return false;
+            if (lastDailyRun.size() > 5000) lastDailyRun.clear();
+            lastDailyRun.add(key);
+            return true;
         }
         return true;
     }

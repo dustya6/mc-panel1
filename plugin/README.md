@@ -63,7 +63,7 @@ start-cmd: ""          # ex : java -Xms4G -Xmx4G -jar paper-26.2.jar --nogui  (b
  — uptime, record, monde (taille+régions), morts+top tueur, temps de jeu, commandes
 - `GET /api/plugins`, `POST /api/plugins/install {"url":"https://...","fileName":"x.jar"}`, `POST /api/plugins/delete {"fileName":"x.jar"}`
 - `POST /api/control {"action":"save|stop|start|restart"}` — `start`/`restart` lancent le `start-cmd` de `config.yml` (restart = watchdog qui attend la fin du JVM puis relance)
-- Automatisations : `GET /api/auto/list`, `POST /api/auto/save {"id":"auto1","name":"...","enabled":true,"tasks":[{"type":"command","cmd":"say hello","everySec":600},{"type":"backup","everySec":86400},{"type":"restart","daily":"04:00"},{"type":"start","daily":"08:00"}]}`, `POST /api/auto/delete {"id":...}`, `POST /api/auto/run {"id":...}` (test immédiat), `GET /api/auto/log?id=...&n=200`
+- Automatisations : `GET /api/auto/list`, `POST /api/auto/save {"id":"auto1","name":"...","enabled":true,"tasks":[{"type":"command","cmd":"say hello","everySec":600},{"type":"backup","everySec":86400},{"type":"restart","daily":"04:00"},{"type":"stop","daily":"23:00"},{"type":"start","daily":"08:00"},{"type":"command","cmd":"say bonjour","daily":"12:00","days":[6]}]}  # days : 1=dimanche..7=samedi (tr_weekday)`, `POST /api/auto/delete {"id":...}`, `POST /api/auto/run {"id":...}` (test immédiat), `GET /api/auto/log?id=...&n=200`
 
 ## Sécurité
 
@@ -73,3 +73,23 @@ start-cmd: ""          # ex : java -Xms4G -Xmx4G -jar paper-26.2.jar --nogui  (b
 - Le code `/code` expire en 5 min, n'est utilisable qu'une fois, et **révoque l'ancienne clé API** à chaque appel
 - Seul le **dernier** `/code` est valable : enregistrer un nouveau code invalide les anciens codes du même serveur côté serveur d'appariement (évite d'entrer un vieux code dont la clé est déjà révoquée)
 - Les données restent entre le serveur du client et son PC (rien ne transite par nous)
+- Codes d'appairage et clés API générés avec `SecureRandom` (pas `Random`)
+- Le serveur d'appairage limite les tentatives par IP (anti brute-force sur /pair)
+
+## HTTPS pour l'API du plugin (recommandé avant de vendre)
+
+Par défaut l'API du plugin écoute en **HTTP** sur `0.0.0.0:25576` : la clé API
+transite en clair sur Internet. Pour chiffrer, mets un reverse proxy HTTPS devant
+(le plugin reste en HTTP local) — exemple avec **Caddy** sur le serveur du client :
+
+```caddy
+mcapi.ton-domaine.ch {
+    reverse_proxy 127.0.0.1:25576
+}
+```
+
+Puis dans MC Panel : coche **« HTTPS pour l'API du plugin »**, adresse =
+`mcapi.ton-domaine.ch`, port = `443`. La clé API ne transite plus en clair.
+(Avec nginx : `location / { proxy_pass http://127.0.0.1:25576; }` + cert Let's Encrypt.)
+Le port 25576 peut alors être fermé dans le pare-feu (`ufw deny 25576/tcp`) :
+seul le 443 du proxy est exposé.

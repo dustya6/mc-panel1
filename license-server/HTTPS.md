@@ -35,3 +35,10 @@ Rebuild appli + plugin, redéploie, reteste activation + `/code`.
 A record `licence` → `62.220.136.19`, puis bloc Caddy dédié
 `licence.dustysmp.tirgroupe.ch { reverse_proxy 127.0.0.1:8787 }` (cert auto).
 L'URL devient alors `https://licence.dustysmp.tirgroupe.ch` (sans préfixe).
+
+## Le chemin /mcpanel-lic sert aussi les téléchargements payants
+
+`GET https://dustysmp.tirgroupe.ch/mcpanel-lic/dl?k=SECRET&f=MC-Panel-Setup.exe`
+→ sert le fichier (depuis `license-server/downloads/` sur le VPS) UNIQUEMENT si
+`k == MCPANEL_DL_SECRET` (variable d'environnement au démarrage du serveur python).
+Voir `README.md` section « Téléchargements après paiement ».

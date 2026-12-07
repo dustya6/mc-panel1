@@ -28,12 +28,19 @@ exact y accéderont.
    Commence par le **mode test** (PSPID de test) pour essayer sans vrai argent.
 2. Dans le back-office, crée un **lien de paiement** (ou Hosted Payment Page) :
    - montant en **CHF**
-   - URL de retour « succès » : `https://ton-domaine.ch/mcpanel-7f3k/success.html?k=TA_CLE_SECRETE`
+   - URL de retour « succès » : `https://ton-domaine.ch/mcpanel-7f3k/success.html?k=LE_SECRET_DL`
+     (ce secret est posé UNIQUEMENT ici, dans le back-office Worldline privé)
    - URL de retour « échec / annulation » : `https://ton-domaine.ch/mcpanel-7f3k/index.html`
 3. Copie l'URL du lien de paiement dans `config.js` → `WORLDLINE_PAY_URL`.
-4. Mets la même clé secrète dans `config.js` → `SUCCESS_KEY`.
-   (Tant que c'est `REMPLACE_MOI`, la page de succès montre le téléchargement
-   sans vérification — pratique pour tester, à remplacer avant la vente réelle.)
+4. Sur le **VPS**, génère le même secret et démarre le serveur de licences avec :
+   ```bash
+   cd ~/mc-panel1/license-server
+   export MCPANEL_DL_SECRET=$(python3 license_server.py dlsecret)
+   # le ?k= de Worldline doit contenir exactement cette valeur
+   nohup env MCPANEL_DL_SECRET="$MCPANEL_DL_SECRET" python3 license_server.py run --port 8787 --host 127.0.0.1 > lic.log 2>&1 &
+   ```
+   Le secret n'apparaît **jamais** dans le site (config.js public ne contient que
+   `DL_API` = l'URL HTTPS de l'API).
 
 **Important :** les vraies clés secrètes API de Worldline ne vont **jamais**
 dans ce dossier public — elles restent côté serveur Worldline / ton hébergeur.
@@ -43,9 +50,17 @@ Ici on utilise seulement un lien de paiement public + une clé dans l'URL.
 
 - Remplace `XX.XX CHF TTC` dans `index.html` (2 endroits : `#prix` et `#prix-2`)
   par ton prix, **TTC** (obligatoire en Suisse pour les ventes aux consommateurs).
-- Quand l'installeur sera compilé (`npm run dist` dans la racine du dépôt),
-  copie le `.exe` dans `site/download/MC-Panel-Setup.exe`
-  (le nom est dans `config.js` → `DOWNLOAD_FILE`). Y déposer AUSSI `mc-panel-connector.jar` (buildé sur le VPS : `cd ~/mc-panel1/plugin && ./build.sh`, puis copié ici) — il est proposé en 2e téléchargement sur la page succès, protégée par `?k=`.
+- Les fichiers à vendre (`.exe` + `mc-panel-connector.jar`) vont sur le **VPS** dans
+  `~/mc-panel1/license-server/downloads/` (dossier gitigné, JAMAIS public) :
+  ```bash
+  mkdir -p ~/mc-panel1/license-server/downloads
+  cp dist/MC-Panel-Setup.exe ~/mc-panel1/license-server/downloads/
+  cp ~/mc-panel1/plugin/mc-panel-connector.jar ~/mc-panel1/license-server/downloads/
+  ```
+  Ils sont servis par `GET /mcpanel-lic/dl?k=...&f=...` (vérifié CÔTÉ SERVEUR contre
+  `MCPANEL_DL_SECRET`) — **ne mets PAS les vrais fichiers dans `site/download/`** en
+  production, sinon n'importe qui pourrait les télécharger directement. Le dossier
+  `site/download/` ne sert qu'en test local.
 
 ## 4. Hébergement
 
@@ -56,18 +71,21 @@ HTTP non sécurisé.
 ## 5. Test de bout en bout (avant de vendre)
 
 1. Paiement en mode test Worldline → tu dois arriver sur `success.html?k=...`
-   → le bouton de téléchargement apparaît.
+   → les 2 boutons de téléchargement apparaissent (pré-vérifiés via `HEAD /dl`).
 2. Le fichier téléchargé s'installe et l'appli se lance.
-3. Vérifie que `success.html` ouvert directement **sans** `?k=...` n'affiche
-   pas le téléchargement (quand `SUCCESS_KEY` est configurée).
+3. `success.html` **sans** `?k=`, ou avec un mauvais `k` → zone de téléchargement
+   masquée. Teste aussi l'URL directement dans un navigateur :
+   `https://ton-domaine/mcpanel-lic/dl?k=FAUX&f=MC-Panel-Setup.exe`
+   → attendu : erreur JSON 403 « Téléchargement non autorisé ».
 
-## 6. Pour aller plus loin plus tard (optionnel)
+## 6. Protection des téléchargements (déjà en place, côté serveur)
 
-La protection par `?k=` dans l'URL est une première version simple. Pour
-vraiment empêcher les téléchargements gratuits, il faudra plus tard une petite
-vérification **côté serveur** (webhook Worldline qui confirme le paiement avant
-de servir le fichier, ou URL de téléchargement signée et temporaire). À faire
-quand le site aura un petit backend.
+Le `?k=` n'est plus vérifié en JavaScript (ce fichier serait public) : `success.html`
+appelle `/dl?k=...&f=...` sur le serveur de licences (HTTPS), qui ne sert le
+fichier que si `k == MCPANEL_DL_SECRET`. Amélioration future : remplacer le
+secret statique par un **webhook Worldline** qui enregistre chaque paiement
+confirmé (id de transaction → autorisé à télécharger), ou des URLs signées
+temporaires.
 
 ## 7. Protection anti-revente : clé de licence (license-server/)
 

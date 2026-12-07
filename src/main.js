@@ -10,7 +10,7 @@ const { Client } = require('ssh2');
 
 let mainWindow = null;
 const logStreams = new Map();
-const BUILD = 'plugin-v28';
+const BUILD = 'plugin-v29';
 
 // ---- Licence (niveau 2 : activation en ligne sur NOTRE serveur) ----
 // REMPLACE par l'URL HTTPS de ton serveur de licences avant la vraie vente
@@ -101,6 +101,32 @@ function tcpCheck(host, port, timeoutMs = 3000) {
   });
 }
 
+// TOFU SSH : on enregistre l'empreinte de la clé hôte à la 1re connexion,
+// et on REFUSE la connexion si elle change ensuite (protection MITM).
+function sshCfg(server) {
+  const cfg = { host: server.host, port: Number(server.sshPort) || 22, username: server.sshUser, readyTimeout: 8000 };
+  if (server.encryptedSshPassword) cfg.password = decrypt(server.encryptedSshPassword);
+  if (server.sshKey) { try { cfg.privateKey = fs.readFileSync(server.sshKey); } catch { } }
+  cfg.hostVerifier = (hash) => {
+    const fp = String(hash);
+    if (server.hostKeyFp) {
+      if (server.hostKeyFp !== fp) { cfg.__badKey = true; return false; }
+      return true;
+    }
+    cfg.__newFp = fp; // 1re connexion : on accepte, l'empreinte est enregistrée au 'ready'
+    return true;
+  };
+  return cfg;
+}
+function storeHostKey(server, cfg) {
+  if (cfg && cfg.__newFp && !server.hostKeyFp) {
+    server.hostKeyFp = cfg.__newFp;
+    const servers = loadServers();
+    const i = servers.findIndex((s) => s.id === server.id);
+    if (i >= 0) { servers[i].hostKeyFp = cfg.__newFp; saveServers(servers); }
+  }
+}
+
 function sshExec(server, command, timeoutMs = 25000) {
   return new Promise((resolve) => {
     const client = new Client();
@@ -111,6 +137,7 @@ function sshExec(server, command, timeoutMs = 25000) {
     };
     const timer = setTimeout(() => finish({ error: 'timeout' }), timeoutMs);
     client.on('ready', () => {
+      storeHostKey(server, cfg);
       client.exec(command, (err, stream) => {
         if (err) { finish({ error: err.message }); return; }
         let out = '';
@@ -122,12 +149,8 @@ function sshExec(server, command, timeoutMs = 25000) {
         stream.on('close', () => finish({ out }));
       });
     });
-    client.on('error', (err) => finish({ error: err.message }));
-    const cfg = { host: server.host, port: Number(server.sshPort) || 22, username: server.sshUser, readyTimeout: 8000 };
-    if (server.encryptedSshPassword) cfg.password = decrypt(server.encryptedSshPassword);
-    if (server.sshKey) {
-      try { cfg.privateKey = fs.readFileSync(server.sshKey); } catch { }
-    }
+    client.on('error', (err) => finish({ error: cfg.__badKey ? 'Empreinte SSH différente de celle enregistrée pour ce serveur — connexion refusée (anti-MITM). Si le serveur a été réinstallé, supprime-le dans Mes serveurs puis réajoute-le.' : err.message }));
+    const cfg = sshCfg(server);
     client.connect(cfg);
   });
 }
@@ -217,6 +240,7 @@ function publicServer(server) {
     hasSshKey: Boolean(server.sshKey),
     startCmd: server.startCmd || '',
     pluginPort: Number(server.pluginPort) || 25576,
+    pluginHttps: !!server.pluginHttps,
     hasApiKey: Boolean(server.encryptedApiKey),
     type: server.type === 'aternos' ? 'aternos' : server.type === 'plugin' ? 'plugin' : 'vps',
   };
@@ -293,7 +317,7 @@ async function probe({ host, queryPort, rconPort, password, type }) {
 
 // ---------- Mode plugin (McPanelConnector) : aucun mot de passe, appairage par /code ----------
 function isPluginServer(s) { return Boolean(s && (s.type === 'plugin' || s.encryptedApiKey)); }
-function pluginBase(s) { return `http://${s.host}:${Number(s.pluginPort) || 25576}`; }
+function pluginBase(s) { const scheme = s.pluginHttps ? 'https' : 'http'; return `${scheme}://${s.host}:${Number(s.pluginPort) || 25576}`; }
 async function pluginReq(server, method, apiPath, body, timeoutMs = 10000) {
   const apiKey = server.apiKey || decrypt(server.encryptedApiKey);
   if (!apiKey) throw new Error('Clé API du plugin manquante — refais /code dans le jeu.');
@@ -321,6 +345,7 @@ async function pluginProbe(input) {
   const srv = {
     host: input.host,
     pluginPort: Number(input.pluginPort) || 25576,
+    pluginHttps: !!input.pluginHttps,
     apiKey: input.apiKey || '',
     encryptedApiKey: input.encryptedApiKey || null,
   };
@@ -376,7 +401,12 @@ function compilePluginAuto(auto) {
   switch (tr.kind) {
     case 'tr_every_min': sched = { everySec: Math.max(60, Math.min(86400, (Number(p.n) || 5) * 60)) }; break;
     case 'tr_every_hour': sched = { everySec: Math.max(3600, Math.min(604800, (Number(p.n) || 1) * 3600)) }; break;
-    case 'tr_daily': case 'tr_weekday': sched = { daily: String(p.time || '03:00') }; break;
+    case 'tr_daily': sched = { daily: String(p.time || '03:00') }; break;
+    case 'tr_weekday': {
+      const DAYS = { dimanche: 1, lundi: 2, mardi: 3, mercredi: 4, jeudi: 5, vendredi: 6, samedi: 7 };
+      sched = { daily: String(p.time || '03:00'), days: [DAYS[String(p.day || 'lundi').toLowerCase()] || 2] };
+      break;
+    }
     default:
       throw new Error('Déclencheur « ' + (tr.label || tr.kind || '?') + ' » non supporté en mode plugin — utilise « Toutes les X minutes/heures » ou « Tous les jours à HH:MM ».');
   }
@@ -384,6 +414,9 @@ function compilePluginAuto(auto) {
   const ignored = [];
   for (const b of (auto.blocks || [])) {
     const bp = b.params || {};
+    if (String(b.kind || '').startsWith('c_') || b.container || (Array.isArray(b.children) && b.children.length) || (Array.isArray(b.blocks) && b.blocks.length)) {
+      throw new Error('Conditions / blocs imbriqués (« ' + (b.label || b.kind || '?') + ' ») non supportés en mode plugin — retire-les (ou utilise un serveur VPS+SSH).');
+    }
     let t = null;
     switch (b.kind) {
       case 'a_cmd': t = { type: 'command', cmd: String(bp.cmd || '') }; break;
@@ -392,7 +425,8 @@ function compilePluginAuto(auto) {
       case 'a_mnt_off': t = { type: 'command', cmd: 'whitelist off' }; break;
       case 'a_backup': t = { type: 'backup' }; break;
       case 'a_start': t = { type: 'start' }; break;
-      case 'a_stop': case 'a_restart': t = { type: 'restart' }; break;
+      case 'a_stop': t = { type: 'stop' }; break;
+      case 'a_restart': t = { type: 'restart' }; break;
       default: ignored.push(b.label || b.kind); continue;
     }
     if (t.type === 'command' && !t.cmd) { ignored.push(b.label || b.kind); continue; }
@@ -455,6 +489,7 @@ function startLogStream(server) {
   }
   debugLog(`ssh connect host=${server.host} port=${server.sshPort || 22} user=${server.sshUser} auth=${pwd ? 'motdepasse' : 'cle'} key=${server.sshKey || '-'}`);
   client.on('ready', () => {
+    storeHostKey(server, sshConfig);
     const raw = cleanDir(server.serverDir);
     const dirExpr = raw.startsWith('~') ? `"$HOME${raw.slice(1)}"` : `"${raw}"`;
     client.exec(`tail -n 400 -F ${dirExpr}/logs/latest.log`, (err, stream) => {
@@ -480,16 +515,10 @@ function startLogStream(server) {
   client.on('error', (err) => {
     debugLog(`ssh error: ${err.message} level=${err.level || ''}`);
     const hint = /authentication/i.test(err.message) ? ' → Essaie avec le MOT DE PASSE SSH (vide le champ clé) ou vérifie que la clé est bien dans ~/.ssh/authorized_keys du serveur.' : '';
-    if (mainWindow) mainWindow.webContents.send('server:logs', { id: server.id, error: err.message + hint });
+    const msg = sshConfig.__badKey ? 'Empreinte SSH différente de celle enregistrée — connexion refusée (anti-MITM).' : err.message + hint;
+    if (mainWindow) mainWindow.webContents.send('server:logs', { id: server.id, error: msg });
   });
-  const sshConfig = {
-    host: server.host,
-    port: Number(server.sshPort) || 22,
-    username: server.sshUser,
-    readyTimeout: 8000,
-  };
-  if (pwd) sshConfig.password = pwd;
-  else sshConfig.privateKey = privateKey;
+  const sshConfig = sshCfg(server);
   client.connect(sshConfig);
 }
 
@@ -1097,6 +1126,8 @@ app.whenReady().then(async () => {
       serverDir: cleanDir(input.serverDir),
       startCmd: input.startCmd || (existing ? existing.startCmd : ''),
       pluginPort: Number(input.pluginPort) || 25576,
+      pluginHttps: !!input.pluginHttps,
+      hostKeyFp: input.hostKeyFp || (existing ? existing.hostKeyFp : ''),
       encryptedApiKey: encrypt(input.apiKey) || (existing ? existing.encryptedApiKey : null),
       type: input.type === 'aternos' ? 'aternos' : input.type === 'plugin' ? 'plugin' : 'vps',
     };

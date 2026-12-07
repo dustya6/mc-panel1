@@ -35,7 +35,35 @@ Autres commandes :
 ```bash
 python3 license_server.py list                              # voir les clés et leurs PC
 python3 license_server.py revoke XXXX-XXXX-XXXX-XXXX        # bloquer une clé (vol/fraude)
+python3 license_server.py dlsecret                          # génère le secret des téléchargements (MCPANEL_DL_SECRET)
 ```
+
+## Téléchargements après paiement (route /dl, vérifiée CÔTÉ SERVEUR)
+
+`success.html` appelle `GET /dl?k=SECRET&f=MC-Panel-Setup.exe|mc-panel-connector.jar`.
+Le fichier n'est servi que si `k == MCPANEL_DL_SECRET` (sinon 403), et seulement pour
+les 2 noms autorisés. Les fichiers vivent dans `license-server/downloads/` (gitigné).
+
+Démarrage sur le VPS (le même secret doit être dans l'URL de retour « succès » de
+Worldline, côté back-office privé — jamais dans le site public) :
+
+```bash
+cd ~/mc-panel1/license-server
+export MCPANEL_DL_SECRET=$(python3 license_server.py dlsecret)
+nohup env MCPANEL_DL_SECRET="$MCPANEL_DL_SECRET" python3 license_server.py run --port 8787 --host 127.0.0.1 > lic.log 2>&1 &
+# fichiers à vendre :
+mkdir -p downloads
+cp ~/mc-panel1/plugin/mc-panel-connector.jar downloads/
+cp ~/mc-panel1/dist/MC-Panel-Setup.exe downloads/   # quand l'exe sera buildé
+```
+
+Vérification : `https://dustysmp.tirgroupe.ch/mcpanel-lic/dl?k=FAUX&f=MC-Panel-Setup.exe`
+→ 403 ; avec le bon `k` → 200 + fichier. Chaque téléchargement est noté dans `dl.log`.
+
+## Anti brute-force
+
+Limitation de débit par IP : `/pair` 10/min, `/pair/register` 30/min,
+`/activate` et `/verify` 60/min, `/dl` 20/min → HTTP 429 au-delà.
 
 ## Plus tard (automatique)
 
