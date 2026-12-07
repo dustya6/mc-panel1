@@ -194,35 +194,30 @@
       </section>
       <section id="page-plugins" hidden>
         <div class="page-bar">
-          <span class="page-bar-title">Plugins</span>
           <form id="plug-form" class="row">
             <input id="plug-q" type="text" placeholder="Nom du plugin, ex : LuckPerms, WorldEdit, EssentialsX..." />
             <button type="submit" class="primary">Rechercher</button>
           </form>
           <button type="button" id="btn-plug-installed" class="ghost">Rafraîchir le serveur</button>
         </div>
-        <div class="card">
-          <div class="card-title">Ma plateforme</div>
-          <div class="row plug-bar">
-            <div class="plug-sel-block">
-              <span class="plug-label">Plateforme</span>
-              <div class="chip-row" id="plug-platform-chips"></div>
-            </div>
-            <div class="plug-sel-wrap grow">
-              <input id="plug-version" type="text" placeholder="Ta version — clique dans le champ pour la liste des versions existantes" autocomplete="off" />
-              <div id="plug-version-menu" class="plug-menu" hidden></div>
-            </div>
-            <span id="plug-saved" class="plug-saved" hidden>Enregistré ✓</span>
+        <div class="plug-bar-inline">
+          <div class="plug-sel-block">
+            <span class="plug-label">Plateforme</span>
+            <div class="chip-row" id="plug-platform-chips"></div>
           </div>
-          <p class="hint">Détecté automatiquement depuis ton serveur quand c'est possible — tu peux changer (ex : NeoForge + 21.11). Chaque plugin est ensuite marqué compatible ou non avec TA plateforme et TA version.</p>
+          <div class="plug-sel-wrap grow">
+            <span class="plug-label">Ta version</span>
+            <input id="plug-version" type="text" placeholder="clique pour la liste" autocomplete="off" />
+            <div id="plug-version-menu" class="plug-menu" hidden></div>
+          </div>
+          <span id="plug-saved" class="plug-saved" hidden>Enregistré ✓</span>
         </div>
         <div class="card">
-          <div class="card-title">Résultats Hangar</div>
-          <p class="hint">Laisse vide la recherche pour voir les plugins les plus téléchargés. Clique sur un plugin pour ouvrir sa page Hangar dans ton navigateur.</p>
+          <div class="card-title">Résultats</div>
           <div id="plug-results"></div>
         </div>
         <div class="card" id="card-plug-installed">
-          <div class="card-title">Sur mon serveur (dossier <code>plugins/</code>)</div>
+          <div class="card-title">Sur mon serveur</div>
           <p id="plug-installed-hint" class="hint"></p>
           <ul id="plug-installed"></ul>
         </div>

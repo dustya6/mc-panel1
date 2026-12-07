@@ -1623,3 +1623,12 @@ select option:checked { background: var(--accent); color: var(--accent-ink); }
 .chip-row .chip.sel { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
 .plug-sel-block { margin-top: 14px; }
 .plug-label { display: block; font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); margin-bottom: 7px; }
+
+/* v25 : page Plugins épurée — plateforme + version en barre inline (sans carte), toujours visibles */
+.plug-bar-inline {
+  display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-end;
+  padding: 6px 0 16px; margin-bottom: 20px; border-bottom: 1px solid var(--border);
+}
+.plug-bar-inline .plug-sel-block { margin-top: 0; }
+.plug-bar-inline .plug-sel-wrap input { margin-top: 0; }
+.plug-bar-inline .plug-sel-wrap.grow { max-width: 260px; }
