@@ -172,7 +172,7 @@ class Handler(BaseHTTPRequestHandler):
                 keys = load_keys()
                 rec = keys.get(key)
                 if not rec:
-                    return self._send(404, {'ok': False, 'error': 'Clé inconnue — vérifiez la clé ou contactez le support (leon.capt@eduvd.ch).'})
+                    return self._send(404, {'ok': False, 'error': 'Clé inconnue — vérifiez la clé ou contactez le support.'})
                 if rec.get('revoked'):
                     return self._send(403, {'ok': False, 'error': 'Clé révoquée.'})
                 hwids = rec.setdefault('hwids', [])

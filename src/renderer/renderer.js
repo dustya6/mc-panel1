@@ -2724,9 +2724,9 @@ const ABOUT_FIELDS = [
 ];
 // Infos legales affichees a tous les clients : remplacer par les vraies valeurs avant de generer le .exe
 const EDITOR_DEFAULTS = {
-  editorName: 'Capt',
-  editorAddress: 'Rue de la gare, 1350, Suisse',
-  editorEmail: 'leon.capt@eduvd.ch',
+  editorName: 'MC Panel',
+  editorAddress: '',
+  editorEmail: '',
 };
 
 if (btnAbout) {
