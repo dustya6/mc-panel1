@@ -45,7 +45,7 @@ Ici on utilise seulement un lien de paiement public + une clé dans l'URL.
   par ton prix, **TTC** (obligatoire en Suisse pour les ventes aux consommateurs).
 - Quand l'installeur sera compilé (`npm run dist` dans la racine du dépôt),
   copie le `.exe` dans `site/download/MC-Panel-Setup.exe`
-  (le nom est dans `config.js` → `DOWNLOAD_FILE`).
+  (le nom est dans `config.js` → `DOWNLOAD_FILE`). Y déposer AUSSI `mc-panel-connector.jar` (buildé sur le VPS : `cd ~/mc-panel1/plugin && ./build.sh`, puis copié ici) — il est proposé en 2e téléchargement sur la page succès, protégée par `?k=`.
 
 ## 4. Hébergement
 
