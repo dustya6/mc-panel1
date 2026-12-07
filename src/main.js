@@ -10,12 +10,12 @@ const { Client } = require('ssh2');
 
 let mainWindow = null;
 const logStreams = new Map();
-const BUILD = 'plugin-v27';
+const BUILD = 'plugin-v28';
 
 // ---- Licence (niveau 2 : activation en ligne sur NOTRE serveur) ----
 // REMPLACE par l'URL HTTPS de ton serveur de licences avant la vraie vente
 // (ex: https://licence.ton-domaine.ch). Pour les tests : le VPS en HTTP.
-const LICENSE_API = 'https://licence.dustysmp.tirgroupe.ch';
+const LICENSE_API = 'https://dustysmp.tirgroupe.ch/mcpanel-lic';
 // Page d'achat (bouton "Acheter une clé" dans l'appli) — REMPLACE par ta vraie URL
 const BUY_URL = 'https://ton-domaine.ch/mcpanel-7f3k/';
 const LICENSE_GRACE_MS = 7 * 24 * 3600 * 1000; // 7 jours de grâce hors ligne

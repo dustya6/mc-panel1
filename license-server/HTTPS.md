@@ -1,38 +1,37 @@
-# Passer le serveur de licences en HTTPS (avant la vente)
+# HTTPS pour le serveur de licences (sans toucher au DNS)
 
-Aujourd'hui il tourne en HTTP (`http://62.220.136.19:8787`) : les clés de licence et les
-clés API des plugins passent **en clair** sur Internet. En HTTPS (Let's Encrypt, gratuit),
-elles sont chiffrées — personne ne peut les lire ni se faire passer pour le serveur.
+Le serveur de licences tourne en local (`127.0.0.1:8787`, HTTP) et Caddy (déjà installé
+sur le VPS, ports 80/443, certificat Let's Encrypt pour le domaine racine) fait la
+terminaison TLS :
 
-## Prérequis
+```
+https://dustysmp.tirgroupe.ch/mcpanel-lic/  →  proxy Caddy  →  127.0.0.1:8787
+```
 
-- Le VPS fait tourner **Caddy** (ports 80/443) pour le site principal (`dustysmp.tirgroupe.ch`).
-- Un **sous-domaine** avec enregistrement DNS A vers le VPS :
-  `licence.dustysmp.tirgroupe.ch` → `62.220.136.19`
-  (vérifier depuis le VPS : `dig +short licence.dustysmp.tirgroupe.ch` doit répondre `62.220.136.19`)
+`handle_path /mcpanel-lic/*` enlève le préfixe : l'API voit `/health`, `/activate`,
+`/verify`, `/pair`… normalement. Plus rien ne transite en clair ; le port 8787 est fermé
+vers l'extérieur.
 
 ## Installation (une seule fois, sur le VPS)
 
 ```bash
 cd ~/mc-panel1/license-server && git pull
-sudo ./setup-https.sh licence.dustysmp.tirgroupe.ch
-# puis vérifier depuis n'importe où :
-#   -> https://licence.dustysmp.tirgroupe.ch/health doit répondre {"ok": true}
+sudo ./setup-https.sh                      # ou: sudo ./setup-https.sh dustysmp.tirgroupe.ch /mcpanel-lic
 ```
 
-Le script ajoute un bloc au Caddyfile (`reverse_proxy 127.0.0.1:8787`), recharge Caddy
-(qui émet et renouvelle tout seul le certificat Let's Encrypt), remet le serveur python
-en écoute locale `127.0.0.1:8787` et ferme le port 8787 vers l'extérieur (ufw).
+Vérification depuis n'importe quel PC :
+- ouvrir `https://dustysmp.tirgroupe.ch/mcpanel-lic/health` dans le navigateur → `{"ok": true}`
 
-## Mise à jour du code (déjà fait dans le repo)
+## URLs dans le code (déjà réglées dans le repo)
 
-- `src/main.js` : `LICENSE_API = 'https://licence.dustysmp.tirgroupe.ch'`
-- `plugin/src/main/resources/config.yml` : `pair-server: "https://licence.dustysmp.tirgroupe.ch"`
-  (sur le VPS lui-même, le plugin peut rester en `http://127.0.0.1:8787` — même machine)
+- `src/main.js` : `LICENSE_API = 'https://dustysmp.tirgroupe.ch/mcpanel-lic'`
+- `plugin/src/main/resources/config.yml` : `pair-server: "https://dustysmp.tirgroupe.ch/mcpanel-lic"`
+  - sur le VPS lui-même, le plugin peut rester en `http://127.0.0.1:8787` (même machine)
 
-Puis rebuild appli + plugin, redéploie, reteste activation + `/code`.
+Rebuild appli + plugin, redéploie, reteste activation + `/code`.
 
-## Note
+## Variante sous-domaine (si un jour tu as accès au DNS Saitis)
 
-Le serveur Python écoute en HTTP sur `127.0.0.1:8787` (local uniquement) ; Caddy (public, 443)
-fait la terminaison TLS. Le port 8787 ne doit PAS être ouvert vers l'extérieur.
+A record `licence` → `62.220.136.19`, puis bloc Caddy dédié
+`licence.dustysmp.tirgroupe.ch { reverse_proxy 127.0.0.1:8787 }` (cert auto).
+L'URL devient alors `https://licence.dustysmp.tirgroupe.ch` (sans préfixe).
