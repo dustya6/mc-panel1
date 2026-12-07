@@ -2365,6 +2365,17 @@ const PLAT_KEYWORDS = [
 ];
 let plugSavedTimer = null;
 let pluginsInitDone = false;
+let plugVersionsCache = [];      // versions connues pour la plateforme choisie
+let serverGameVersion = null;    // vraie version du serveur (détectée), toujours acceptée
+
+// "26" couvre "26.2" (préfixe de version)
+function verCoversLocal(a, b) {
+  const A = String(a || '').split('.').map((x) => parseInt(x, 10)).filter((n) => !Number.isNaN(n));
+  const B = String(b || '').split('.').map((x) => parseInt(x, 10)).filter((n) => !Number.isNaN(n));
+  if (!A.length || !B.length || A.length > B.length) return false;
+  for (let i = 0; i < A.length; i++) if (A[i] !== B[i]) return false;
+  return true;
+}
 
 function detectPlatform(versionStr) {
   const s = String(versionStr || '').toLowerCase();
@@ -2380,6 +2391,7 @@ function detectVersion(versionStr) {
 async function autoFillPlatform(versionStr) {
   const plat = detectPlatform(versionStr);
   const ver = detectVersion(versionStr);
+  if (ver) serverGameVersion = ver;
   let changed = false;
   if (plat && !(await window.api.getSetting('plugPlatform'))) {
     await window.api.setSetting('plugPlatform', plat);
@@ -2437,6 +2449,7 @@ async function loadPlugVersions() {
     const r = await window.api.pluginsVersions(plugPlatformValue);
     plugVersionMenu.innerHTML = '';
     const vs = (r && r.versions) || [];
+    plugVersionsCache = vs;
     if (!vs.length) {
       const p = document.createElement('p');
       p.className = 'muted';
@@ -2504,6 +2517,19 @@ async function doPluginSearch(query) {
   if (!plugResultsEl) return;
   const platform = plugPlatformValue;
   const version = plugVersionEl ? plugVersionEl.value.trim() : '';
+  if (version) {
+    if (!plugVersionsCache.length) await loadPlugVersions();
+    const ok = plugVersionsCache.some((v) => v === version || verCoversLocal(version, v))
+      || (serverGameVersion && (serverGameVersion === version || verCoversLocal(version, serverGameVersion) || verCoversLocal(serverGameVersion, version)));
+    if (!ok) {
+      plugResultsEl.innerHTML = '';
+      const p = document.createElement('p');
+      p.className = 'error';
+      p.textContent = `Version « ${version} » inconnue pour ${PLATFORMS[platform] || platform} — clique dans le champ « Ta version » pour choisir une version qui existe (ou laisse vide pour tout voir).`;
+      plugResultsEl.appendChild(p);
+      return;
+    }
+  }
   plugResultsEl.innerHTML = '';
   const loading = document.createElement('p');
   loading.className = 'muted';
