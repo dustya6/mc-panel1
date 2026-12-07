@@ -27,9 +27,8 @@ const pageServer = document.getElementById('page-server');
 const pageSettings = document.getElementById('page-settings');
 const pageNews = document.getElementById('page-news');
 const pagePlugins = document.getElementById('page-plugins');
-const plugPlatformBtn = document.getElementById('plug-platform-btn');
-const plugPlatformMenu = document.getElementById('plug-platform-menu');
 const plugVersionMenu = document.getElementById('plug-version-menu');
+const plugChipsEl = document.getElementById('plug-platform-chips');
 const plugVersionEl = document.getElementById('plug-version');
 let plugPlatformValue = 'paper';
 const PLATFORMS = { paper: 'Paper / Purpur', purpur: 'Paper / Purpur', spigot: 'Spigot', fabric: 'Fabric', quilt: 'Quilt', forge: 'Forge', neoforge: 'NeoForge', velocity: 'Velocity', bungeecord: 'BungeeCord', waterfall: 'Waterfall', folia: 'Folia', sponge: 'Sponge' };
@@ -2398,8 +2397,8 @@ async function fillPluginFields() {
   const p = (await window.api.getSetting('plugPlatform')) || 'paper';
   const v = (await window.api.getSetting('plugVersion')) || '';
   plugPlatformValue = PLATFORMS[p] ? p : 'paper';
-  if (plugPlatformBtn) plugPlatformBtn.textContent = (PLATFORMS[plugPlatformValue] || p) + ' ▾';
   plugVersionEl.value = v;
+  buildPlatformChips();
 }
 
 function showPlugSaved() {
@@ -2409,28 +2408,26 @@ function showPlugSaved() {
   plugSavedTimer = setTimeout(() => { plugSavedEl.hidden = true; plugSavedTimer = null; }, 2000);
 }
 
-function closePlugMenus() { if (plugPlatformMenu) plugPlatformMenu.hidden = true; if (plugVersionMenu) plugVersionMenu.hidden = true; }
+function closePlugMenus() { if (plugVersionMenu) plugVersionMenu.hidden = true; }
 
-function buildPlatformMenu() {
-  if (!plugPlatformMenu) return;
-  plugPlatformMenu.innerHTML = '';
+// plateformes = puces visibles (chips) — pas de dropdown, lisible partout
+function buildPlatformChips() {
+  if (!plugChipsEl) return;
+  plugChipsEl.innerHTML = '';
   for (const val of Object.keys(PLATFORMS)) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'plug-menu-item' + (val === plugPlatformValue ? ' sel' : '');
+    b.className = 'chip' + (val === plugPlatformValue ? ' sel' : '');
     b.textContent = PLATFORMS[val];
-    b.addEventListener('click', async (e) => {
-      e.stopPropagation();
+    b.addEventListener('click', async () => {
       plugPlatformValue = val;
-      if (plugPlatformBtn) plugPlatformBtn.textContent = PLATFORMS[val] + ' ▾';
       await window.api.setSetting('plugPlatform', val);
       showPlugSaved();
-      closePlugMenus();
-      buildPlatformMenu();
+      buildPlatformChips();
       await loadPlugVersions();
       doPluginSearch(plugQEl ? plugQEl.value.trim() : '');
     });
-    plugPlatformMenu.appendChild(b);
+    plugChipsEl.appendChild(b);
   }
 }
 
@@ -2470,15 +2467,7 @@ async function initPluginsPage() {
   await loadPlugVersions();
   if (!pluginsInitDone) {
     pluginsInitDone = true;
-    if (plugPlatformBtn && plugPlatformMenu) {
-      buildPlatformMenu();
-      plugPlatformBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const wasOpen = !plugPlatformMenu.hidden;
-        closePlugMenus();
-        if (!wasOpen) plugPlatformMenu.hidden = false;
-      });
-    }
+    buildPlatformChips();
     if (plugVersionEl && plugVersionMenu) {
       const openV = async (e) => {
         e.stopPropagation();
