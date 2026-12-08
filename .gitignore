@@ -7,3 +7,5 @@ license-server/keys.json
 license-server/pairs.json
 license-server/*.log
 license-server/downloads/
+__pycache__/
+*.pyc
