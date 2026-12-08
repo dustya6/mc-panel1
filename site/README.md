@@ -4,8 +4,14 @@ Page de vente statique (aucun serveur requis pour commencer) : une page d'achat
 (`index.html`) + une page « paiement réussi » (`success.html`) avec le lien de
 téléchargement du `.exe`.
 
-Même look que l'appli : sombre, coins à 90°, logo texte « MC ». Aucun emoji,
+Même look que l'appli : fond plat `#0a0c08`, panneaux `#10130b`, bordures fines,
+un seul vert `#7cb342`, coins à 90°, logo texte « MC ». Aucun emoji,
 aucune dépendance externe (pas de tracker, pas de font externe).
+
+Les 3 captures d'écran affichées dans la section « Aperçu » sont dans `site/img/` :
+`dashboard.png` (tableau de bord), `stats.png` (statistiques), `automations.png`
+(éditeur d'automatisations). Pour les changer : remplace les fichiers par de
+nouveaux PNG portant les mêmes noms (1885x1044 environ, ~150 Ko chacun).
 
 ## 1. Page « cachée » sur ton domaine existant
 
