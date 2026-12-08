@@ -13,20 +13,34 @@ Les 3 captures d'écran affichées dans la section « Aperçu » sont dans `site
 (éditeur d'automatisations). Pour les changer : remplace les fichiers par de
 nouveaux PNG portant les mêmes noms (1885x1044 environ, ~150 Ko chacun).
 
-## 1. Page « cachée » sur ton domaine existant
+## 1. Héberger le site en CHEMIN CACHÉ sur ton VPS (recommandé)
 
-Tous les liens du site sont **relatifs** (`style.css`, `success.html`,
-`download/...`) : le dossier `site/` peut être uploadé dans **n'importe quel
-sous-dossier** de ton site existant, par exemple :
+Tous les liens du site sont **relatifs** (`style.css`, `img/...`, `success.html`) :
+le dossier `site/` est servi tel quel par Caddy sous un chemin secret.
+
+Sur zitsync :
+
+```bash
+cd ~/mc-panel1 && git pull
+sudo site/serve-site.sh
+```
+
+Le script copie `site/` dans `/srv/mcpanel-site`, génère un chemin secret une
+fois pour toutes (ex : `/mcpanel-x7q2k9ab`), l'insère dans `/etc/caddy/Caddyfile`
+avant le `handle` général, valide et recharge Caddy. Il affiche alors l'URL :
 
 ```
-public_html/mcpanel-7f3k/        ← upload le CONTENU du dossier site/ ici
+https://dustysmp.tirgroupe.ch/mcpanel-x7q2k9ab/          ← page d'achat (secrète)
+https://dustysmp.tirgroupe.ch/mcpanel-x7q2k9ab/success.html?k=...   ← retour Worldline
 ```
 
-La page sera alors à `https://ton-domaine.ch/mcpanel-7f3k/`.
-Choisis un nom de dossier difficile à deviner et **ne mets aucun lien** vers
-cette page depuis le reste de ton site : seules les personnes qui ont le lien
-exact y accéderont.
+**Ne publie ce lien nulle part** : seules les personnes qui ont le lien exact
+y accèdent (aucun lien depuis le reste du site). Relancer `sudo site/serve-site.sh`
+met le site à jour (même chemin, fichiers recopiés).
+
+Variante manuelle (si tu préfères un autre hébergeur) : uploade le CONTENU de
+`site/` dans n'importe quel sous-dossier de ton site existant
+(ex : `public_html/mcpanel-7f3k/` → `https://ton-domaine.ch/mcpanel-7f3k/`).
 
 ## 2. Configurer le paiement Worldline
 
@@ -34,9 +48,10 @@ exact y accéderont.
    Commence par le **mode test** (PSPID de test) pour essayer sans vrai argent.
 2. Dans le back-office, crée un **lien de paiement** (ou Hosted Payment Page) :
    - montant en **CHF**
-   - URL de retour « succès » : `https://ton-domaine.ch/mcpanel-7f3k/success.html?k=LE_SECRET_DL`
+   - URL de retour « succès » : `https://dustysmp.tirgroupe.ch/mcpanel-XXXX/success.html?k=LE_SECRET_DL`
+     (remplace `mcpanel-XXXX` par le chemin secret affiché par `serve-site.sh`)
      (ce secret est posé UNIQUEMENT ici, dans le back-office Worldline privé)
-   - URL de retour « échec / annulation » : `https://ton-domaine.ch/mcpanel-7f3k/index.html`
+   - URL de retour « échec / annulation » : `https://dustysmp.tirgroupe.ch/mcpanel-XXXX/index.html`
 3. Copie l'URL du lien de paiement dans `config.js` → `WORLDLINE_PAY_URL`.
 4. Sur le **VPS**, génère le même secret et démarre le serveur de licences avec :
    ```bash
