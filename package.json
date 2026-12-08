@@ -1,11 +1,13 @@
 {
   "name": "mc-panel",
-  "version": "0.1.0",
-  "description": "Application de bureau pour surveiller et gérer un serveur Minecraft (joueurs en ligne, console RCON, statistiques)",
+  "version": "1.0.0",
+  "description": "Application de bureau pour surveiller et gérer un serveur Minecraft (joueurs en ligne, console, statistiques, plugins, automatisations)",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "start-safe": "electron . --disable-gpu"
+    "start-safe": "electron . --disable-gpu",
+    "pack": "electron-builder --dir --win --publish never",
+    "dist": "electron-builder --win --publish never"
   },
   "dependencies": {
     "minecraft-server-util": "^5.4.4",
@@ -13,6 +15,34 @@
     "ssh2": "^1.17.0"
   },
   "devDependencies": {
-    "electron": "^45.0.0"
+    "electron": "^45.0.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "ch.tirgroupe.mcpanel",
+    "productName": "MC Panel",
+    "asar": true,
+    "artifactName": "MC-Panel-Setup.exe",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*"
+    ],
+    "win": {
+      "target": ["nsis"],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "shortcutName": "MC Panel",
+      "artifactName": "MC-Panel-Setup.exe",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "publish": null
   }
 }

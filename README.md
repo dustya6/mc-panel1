@@ -27,6 +27,23 @@ npm install
 npm start
 ```
 
+## Construire l'installeur Windows (.exe) — pour la vente
+
+Sur un PC **Windows** (NSIS a besoin de Windows, ou de wine sous Linux) :
+
+```bash
+npm install
+npm run dist
+# -> dist/MC-Panel-Setup.exe   (nom fixe, attendu par le serveur de licences /dl)
+```
+
+Puis copie `dist/MC-Panel-Setup.exe` sur le VPS dans `~/mc-panel1/license-server/downloads/`
+(dossier servi UNIQUEMENT après paiement) — par exemple avec **WinSCP** en glisser-déposer.
+
+Le nom `MC-Panel-Setup.exe` est imposé (voir `DL_FILES` dans `license-server/license_server.py`
+et `DL_EXE` dans `site/config.js`). Ne publie **aucune** release GitHub : le téléchargement
+se fait seulement via `success.html` → `/dl?k=...` après paiement.
+
 ## Connecter un serveur Minecraft
 
 Dans le fichier `server.properties` du serveur :
