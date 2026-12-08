@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; style-src 'self'; script-src 'self'; connect-src 'self' https:">
+<title>MC Panel — appli de bureau pour serveur Minecraft</title>
+<!-- Prix du produit : 14.90 CHF TTC (paiement unique). Pour changer : remplacer les 2 "14.90 CHF TTC" ci-dessous. -->
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site-head">
+  <a class="brand" href="index.html">
+    <span class="logo">MC</span>
+    <span class="wordmark">Panel</span>
+  </a>
+  <nav class="site-nav">
+    <a href="#apercu">Aperçu</a>
+    <a href="#produit">Fonctionnalités</a>
+    <a href="#comment">Comment ça marche</a>
+    <a href="#prix">Prix</a>
+    <a href="#cgv">CGV</a>
+    <a href="#apropos">À propos</a>
+  </nav>
+</header>
+
+<main class="wrap">
+
+  <!-- ================= HERO ================= -->
+  <section class="hero" id="top">
+    <p class="kicker">Application Windows — téléchargement immédiat après paiement</p>
+    <h1>Gérez votre serveur Minecraft<br><span class="accent">depuis une appli de bureau.</span></h1>
+    <p class="lead">
+      MC Panel se connecte à <b>votre</b> serveur grâce au plugin inclus et affiche en direct :
+      console, joueurs, statistiques, plugins et automatisations.
+      <b>Aucun mot de passe de serveur à donner</b> — un simple code <code>/code</code> suffit.
+    </p>
+    <div class="price-line">
+      <span class="price" id="prix">14.90 CHF TTC</span>
+      <a class="btn primary big" id="btn-payer" href="#" aria-disabled="true">Payer et télécharger</a>
+    </div>
+    <p class="hint" id="pay-hint" hidden>Paiement pas encore configuré — voir <code>site/README.md</code> dans le dépôt.</p>
+    <p class="hint">Paiement sécurisé par Worldline (carte bancaire, Twint, PostFinance selon votre configuration marchand). Après le paiement, une page vous donne les téléchargements et votre clé de licence.</p>
+  </section>
+
+  <!-- ================= APERÇU (captures) ================= -->
+  <section id="apercu">
+    <p class="kicker">Aperçu</p>
+    <h2>L'appli en images</h2>
+    <figure class="shot">
+      <img src="img/dashboard.png" alt="Tableau de bord de MC Panel : statut du serveur, joueurs en ligne, latence, TPS, ressources CPU/RAM/disque" loading="lazy">
+      <figcaption><b>Tableau de bord</b> — état du serveur en direct : en ligne / hors ligne, version, joueurs, latence, TPS, CPU, RAM, disque, historique.</figcaption>
+    </figure>
+    <div class="shot-grid">
+      <figure class="shot">
+        <img src="img/stats.png" alt="Page Statistiques de MC Panel : 8 cartes (uptime, record, monde, temps de jeu, morts, joueurs qui reviennent, commandes, données) et recherche" loading="lazy">
+        <figcaption><b>Statistiques</b> — 8 cartes + recherche par joueur (ex : Steve) ou mot-clé (ex : tps, record, disque).</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="img/automations.png" alt="Éditeur d'automatisations de MC Panel : déclencheurs, conditions et actions par blocs" loading="lazy">
+        <figcaption><b>Automatisations</b> — éditeur par blocs : déclencheurs (toutes les X min, tous les jours…), conditions, actions (commandes, sauvegarde, arrêt/redémarrage).</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ================= PRODUIT ================= -->
+  <section id="produit">
+    <p class="kicker">Ce que fait l'appli</p>
+    <h2>Tout votre serveur, dans une fenêtre</h2>
+    <div class="cards">
+      <div class="card"><h3>Console en direct</h3><p>Logs du serveur en continu et commandes envoyées sans RCON (via le plugin).</p></div>
+      <div class="card"><h3>Joueurs</h3><p>Qui est en ligne, whitelist complète, bans, et actions : kick, op, gamemode, message privé.</p></div>
+      <div class="card"><h3>Serveur</h3><p>Boutons <b>Démarrer</b>, <b>Arrêter</b>, <b>Redémarrer</b> (via la commande de démarrage du plugin).</p></div>
+      <div class="card"><h3>Statistiques</h3><p>8 cartes : uptime, record de joueurs, taille du monde, temps de jeu, morts, commandes… avec historique.</p></div>
+      <div class="card"><h3>Plugins</h3><p>Recherche sur Hangar, installation et suppression de plugins directement sur le serveur.</p></div>
+      <div class="card"><h3>Automatisations</h3><p>Blocs simples : « tous les jours à 03:00 → sauvegarde », « si TPS &lt; 15 → message », etc.</p></div>
+    </div>
+  </section>
+
+  <!-- ================= COMMENT ================= -->
+  <section id="comment">
+    <p class="kicker">4 étapes</p>
+    <h2>Comment ça marche</h2>
+    <div class="steps">
+      <div class="step"><span class="num">1</span><p><b>Achetez</b> (14.90 CHF) : vous recevez l'installeur <code>.exe</code>, le plugin <code>.jar</code> et une clé de licence.</p></div>
+      <div class="step"><span class="num">2</span><p><b>Installez le plugin sur VOTRE serveur</b> : mets <code>mc-panel-connector.jar</code> dans le dossier <code>plugins/</code>, ouvre le port <code>25576/tcp</code>, remplis <code>public-host</code> dans <code>plugins/McPanelConnector/config.yml</code>, redémarre le serveur.</p></div>
+      <div class="step"><span class="num">3</span><p><b>Appairez</b> : dans le jeu (opérateur uniquement), fais <code>/code</code> et colle le code à 6 caractères dans MC Panel. Valable 5 min, utilisable une seule fois. Chaque <code>/code</code> régénère la clé interne.</p></div>
+      <div class="step"><span class="num">4</span><p><b>C'est connecté</b> : console, joueurs et stats en direct. La licence fonctionne sur <b>2 PC maximum</b> (vérifiée en ligne, 7 jours de grâce hors ligne).</p></div>
+    </div>
+    <div class="compat">
+      <p><b>Compatible :</b> Paper, Spigot, Purpur <b>1.13+</b> (recommandé 1.16.5+), Mohist, Arclight. Java 17 (MC 1.17+) ou Java 21 (MC 1.20.5+).</p>
+      <p><b>Non compatible :</b> proxies (BungeeCord, Velocity) et serveurs Forge / NeoForge / Fabric purs.</p>
+      <p><b>Recommandé :</b> expose le port 25576 en HTTPS (reverse proxy Caddy/nginx sur le 443) et coche « HTTPS pour l'API du plugin » dans l'appli — la clé de connexion ne transitera plus en clair sur Internet.</p>
+    </div>
+  </section>
+
+  <!-- ================= PRIX ================= -->
+  <section id="prix">
+    <p class="kicker">Prix</p>
+    <h2>Un paiement, c'est tout</h2>
+    <div class="price-box">
+      <p><b id="prix-2">14.90 CHF TTC</b> — paiement unique, pas d'abonnement.</p>
+      <ul>
+        <li>Installeur Windows <code>.exe</code></li>
+        <li>Plugin serveur <code>mc-panel-connector.jar</code></li>
+        <li>Clé de licence personnelle — 2 PC maximum</li>
+        <li>Mises à jour incluses</li>
+      </ul>
+      <a class="btn primary" id="btn-payer-2" href="#" aria-disabled="true">Payer avec Worldline</a>
+    </div>
+  </section>
+
+  <!-- ================= CGV ================= -->
+  <section id="cgv">
+    <p class="kicker">Légal</p>
+    <h2>Conditions générales de vente</h2>
+    <div class="legal">
+      <p><b>Éditeur :</b> MC Panel — contactez le support <em>(nom et adresse postale de l'éditeur à compléter avant publication)</em></p>
+      <ul>
+        <li><b>Objet :</b> vente d'une licence d'utilisation du logiciel « MC Panel » (application de bureau Windows).</li>
+        <li><b>Prix :</b> prix affiché sur cette page, en francs suisses, toutes taxes comprises (TTC).</li>
+        <li><b>Paiement :</b> via la plateforme Worldline. La licence est activée dès réception du paiement.</li>
+        <li><b>Livraison :</b> par téléchargement immédiat après le paiement (fichier <code>.exe</code> + plugin <code>.jar</code>), page protégée.</li>
+        <li><b>Licence :</b> personnelle, non transférable, 2 appareils maximum par clé, révocable à distance en cas d'abus. Vous pouvez l'utiliser sur vos propres serveurs Minecraft. Toute revente ou distribution du fichier est interdite.</li>
+        <li><b>Droit applicable :</b> droit suisse. Tribunal compétent : domicile du vendeur.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ================= REMBOURSEMENT ================= -->
+  <section id="remboursement">
+    <p class="kicker">Droit de rétractation</p>
+    <h2>Remboursement</h2>
+    <p>Pour les ventes conclues en ligne, vous disposez d'un <b>délai de 14 jours</b> à compter de l'achat pour demander le <b>remboursement intégral</b>, sans avoir à donner de raison.</p>
+    <p>Envoyez simplement votre demande à <b>contactez le support</b> en indiquant l'adresse e-mail utilisée pour le paiement. Le remboursement est effectué par le même moyen de paiement, en général sous quelques jours ouvrables.</p>
+  </section>
+
+  <!-- ================= À PROPOS ================= -->
+  <section id="apropos">
+    <p class="kicker">Éditeur</p>
+    <h2>À propos</h2>
+    <div class="legal">
+      <p><b>MC Panel</b> est édité par :</p>
+      <p><b>MC Panel</b><br>Contactez le support <em>(adresse postale à compléter avant publication)</em></p>
+      <p><b>Non affilié :</b> MC Panel n'est pas affilié à Mojang, Microsoft ou Minecraft. « Minecraft » est une marque de Mojang Synergies AB (Microsoft).</p>
+      <p><b>Données personnelles :</b> MC Panel fonctionne entièrement en local sur votre ordinateur. Aucun compte n'est nécessaire et aucune donnée personnelle n'est envoyée à l'éditeur. Les mots de passe de vos serveurs sont chiffrés par le système de votre ordinateur (Windows) et ne quittent jamais votre machine. Seules la recherche de plugins (Hangar) et l'affichage des avatars de joueurs (mc-heads.net) contactent des sites externes, avec uniquement le texte de recherche ou le pseudo du joueur.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-foot">
+  <span>MC PANEL — © MC Panel</span>
+  <span>contact : contactez le support</span>
+</footer>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

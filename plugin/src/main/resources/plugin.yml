@@ -1,0 +1,15 @@
+name: McPanelConnector
+version: 1.0.0
+main: com.mcpanel.connector.McPanelConnector
+api-version: '1.13'
+description: Connecteur MC Panel — API HTTP protégée par clé API + appairage via /code
+author: Capt
+commands:
+  code:
+    description: 'Régénère la clé API (déconnecte les applis déjà appairées) + nouveau code d''appairage (5 min, usage unique). Réservé aux opérateurs.'
+    usage: /code
+    permission: mcpanel.code
+permissions:
+  mcpanel.code:
+    description: Peut générer des codes d'appairage
+    default: op

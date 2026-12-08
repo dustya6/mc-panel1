@@ -1,0 +1,11 @@
+node_modules/
+dist/
+out/
+*.log
+.DS_Store
+license-server/keys.json
+license-server/pairs.json
+license-server/*.log
+license-server/downloads/
+__pycache__/
+*.pyc
