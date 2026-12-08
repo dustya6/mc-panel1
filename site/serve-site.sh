@@ -27,8 +27,10 @@ rm -f "$SITE_DIR/serve-site.sh"                      # pas besoin de servir le s
 chmod -R a+rX "$SITE_DIR"
 
 # chemin secret : généré une fois, réutilisé ensuite
-if grep -qE "handle_path /mcpanel-[a-z0-9]+/\*" "$CADDYFILE" 2>/dev/null; then
-  SECRET_PATH="$(grep -oE "handle_path /mcpanel-[a-z0-9]+/\*" "$CADDYFILE" | head -1 | sed 's|handle_path ||;s|/\*||')"
+# détection robuste : on cherche NOTRE bloc (root * SITE_DIR), pas n'importe quel /mcpanel-* (ex: /mcpanel-lic)
+if grep -q "root \* $SITE_DIR" "$CADDYFILE" 2>/dev/null; then
+  SECRET_PATH="$(grep -B1 "root \* $SITE_DIR" "$CADDYFILE" | grep -oE '/mcpanel-[a-z0-9]+' | head -1)"
+  if [ -z "$SECRET_PATH" ]; then echo "ERREUR: bloc site trouvé mais chemin illisible" >&2; exit 1; fi
   echo "==> chemin déjà présent : $SECRET_PATH"
 else
   SECRET_PATH="/mcpanel-$(tr -dc a-z0-9 </dev/urandom | head -c 8)"
