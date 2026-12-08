@@ -57,7 +57,7 @@ def rate_ok(ip, limit, window=60):
 # --- téléchargements payants : vérifiés CÔTÉ SERVEUR (un ?k= en JS serait public) ---
 # MCPANEL_DL_SECRET : même valeur que le ?k= de l'URL de retour "succès" Worldline (back-office privé).
 # MCPANEL_DL_DIR    : dossier contenant UNIQUEMENT les fichiers à vendre (exe + jar).
-DL_SECRET = os.environ.get('MCPANEL_DL_SECRET', '')
+DL_SECRET = os.environ.get('MCPANEL_DL_SECRET', '').strip()  # .strip() : tolère un saut de ligne dans le fichier/env
 DL_DIR = os.environ.get('MCPANEL_DL_DIR', os.path.join(HERE, 'downloads'))
 DL_FILES = {'MC-Panel-Setup.exe', 'mc-panel-connector.jar'}
 DL_LOG = os.path.join(HERE, 'dl.log')
@@ -151,8 +151,8 @@ class Handler(BaseHTTPRequestHandler):
         ip = self.client_address[0]
         if self.path.split('?')[0] == '/dl':
             q = parse_qs(urlparse(self.path).query)
-            k = (q.get('k') or [''])[0]
-            f = (q.get('f') or [''])[0]
+            k = (q.get('k') or [''])[0].strip()
+            f = (q.get('f') or [''])[0].strip()
             if not rate_ok(ip, 20):
                 return self._send(429, {'ok': False, 'error': 'Trop de tentatives.'})
             if not DL_SECRET or k != DL_SECRET or f not in DL_FILES:
@@ -273,6 +273,7 @@ class Handler(BaseHTTPRequestHandler):
 def cmd_run(port, host):
     srv = ThreadingHTTPServer((host, port), Handler)
     sys.stderr.write('license server sur http://%s:%d (clés: %s)\n' % (host, port, KEYS_FILE))
+    sys.stderr.write('DL_SECRET: %s\n' % ('configuré (%d car.)' % len(DL_SECRET) if DL_SECRET else 'ABSENT — /dl renverra toujours 403'))
     srv.serve_forever()
 
 
